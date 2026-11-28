@@ -48,15 +48,32 @@ const shipmentSchema = new mongoose.Schema(
       required: [true, 'Yetkazib berish narxi kiritilishi shart'],
       min: [0, 'Narx manfiy bo\'lishi mumkin emas']
     },
+    estimatedDistanceKm: {
+      type: Number,
+      default: 310,
+      min: 1
+    },
     // 2 TA BOG'LANGAN MODEL: Yuk biriktirilgan transport vositasi
     vehicleId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Vehicle'
     },
+    // 3-MODEL BOG'LIQLIGI: Mas'ul dispetcher
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
     deliveryNotes: {
       type: String,
       default: 'Ehtiyotkorlik bilan yetkazilsin.'
-    }
+    },
+    statusHistory: [
+      {
+        status: String,
+        changedAt: { type: Date, default: Date.now },
+        note: String
+      }
+    ]
   },
   {
     timestamps: true

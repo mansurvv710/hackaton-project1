@@ -2,6 +2,7 @@ import { Vehicle } from '../models/Vehicle.js';
 import { Shipment } from '../models/Shipment.js';
 
 export const memoryStore = {
+  users: [],
   vehicles: [
     {
       _id: 'v-101',

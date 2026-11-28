@@ -11,6 +11,36 @@ const api = axios.create({
   timeout: 12000
 });
 
+// Request interceptor: JWT Bearer tokenni avtomatik biriktirish
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('logiflow_jwt');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Auth Endpoints (JWT + Bcrypt + Google OAuth)
+export const registerUser = async (data) => {
+  const res = await api.post('/auth/register', data);
+  return res.data;
+};
+
+export const loginUser = async (data) => {
+  const res = await api.post('/auth/login', data);
+  return res.data;
+};
+
+export const googleLoginApi = async (credential) => {
+  const res = await api.post('/auth/google', { credential });
+  return res.data;
+};
+
+export const getMeApi = async () => {
+  const res = await api.get('/auth/me');
+  return res.data;
+};
+
 // Response interceptor: serverning { error: "..." } xabarini aniq yetkazish
 api.interceptors.response.use(
   (response) => response,

@@ -24,7 +24,8 @@ import {
   Edit3,
   Download,
   Printer,
-  ShieldCheck
+  ShieldCheck,
+  Lock
 } from 'lucide-react';
 import {
   getShipments,
@@ -35,7 +36,10 @@ import {
   createVehicle,
   deleteVehicle,
   getVehicleShipments,
-  checkHealth
+  checkHealth,
+  registerUser,
+  loginUser,
+  googleLoginApi
 } from './services/api';
 
 const CITIES = ['Toshkent', 'Samarqand', 'Buxoro', 'Farg\'ona', 'Andijon', 'Namangan', 'Navoiy', 'Qarshi', 'Urganch', 'Nukus'];
@@ -152,6 +156,10 @@ export default function App() {
   const [showVehicleModal, setShowVehicleModal] = useState(false);
   const [showAlertsModal, setShowAlertsModal] = useState(false);
   const [waybillShipment, setWaybillShipment] = useState(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authTab, setAuthTab] = useState('login');
+  const [authForm, setAuthForm] = useState({ name: '', email: '', password: '', role: 'Dispatcher' });
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   // Forms
   const [shipmentForm, setShipmentForm] = useState({
@@ -228,18 +236,22 @@ export default function App() {
       if (!window.google?.accounts?.id || !googleBtnRef.current) return false;
       window.google.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
-        callback: (response) => {
+        callback: async (response) => {
           try {
+            // Backend JWT bilan sinxronizatsiya (POST /api/auth/google)
+            const authRes = await googleLoginApi(response.credential).catch(() => null);
             const payload = decodeJwtPayload(response.credential);
-            const user = {
-              isSignedIn: true,
-              name: payload.name,
-              email: payload.email,
-              avatar: payload.picture
-            };
+            const user = authRes?.user
+              ? { isSignedIn: true, ...authRes.user }
+              : { isSignedIn: true, name: payload.name, email: payload.email, avatar: payload.picture, role: 'Dispatcher' };
+
+            if (authRes?.token) {
+              localStorage.setItem('logiflow_jwt', authRes.token);
+            }
             localStorage.setItem('logiflow_google_user', JSON.stringify(user));
             setUserProfile(user);
-            setSuccessMessage(`Xush kelibsiz, ${payload.name}! Google orqali muvaffaqiyatli kirdingiz.`);
+            setShowAuthModal(false);
+            setSuccessMessage(`Xush kelibsiz, ${user.name}! Google + JWT sessiya faollashdi.`);
           } catch (err) {
             setErrorMessage('Google autentifikatsiya xatosi: ' + err.message);
           }
@@ -272,8 +284,32 @@ export default function App() {
   const handleGoogleSignOut = () => {
     window.google?.accounts?.id?.disableAutoSelect();
     localStorage.removeItem('logiflow_google_user');
+    localStorage.removeItem('logiflow_jwt');
     setUserProfile({ isSignedIn: false });
-    setSuccessMessage('Google hisobidan chiqildi.');
+    setSuccessMessage('Tizimdan xavfsiz chiqildi.');
+  };
+
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setAuthSubmitting(true);
+    setErrorMessage('');
+    try {
+      const res = authTab === 'login'
+        ? await loginUser({ email: authForm.email, password: authForm.password })
+        : await registerUser(authForm);
+
+      const user = { isSignedIn: true, ...res.user };
+      localStorage.setItem('logiflow_jwt', res.token);
+      localStorage.setItem('logiflow_google_user', JSON.stringify(user));
+      setUserProfile(user);
+      setShowAuthModal(false);
+      setAuthForm({ name: '', email: '', password: '', role: 'Dispatcher' });
+      setSuccessMessage(`Xush kelibsiz, ${user.name}! JWT token himoyalangan sessiya ochildi.`);
+    } catch (err) {
+      setErrorMessage(err.message);
+    } finally {
+      setAuthSubmitting(false);
+    }
   };
 
   // Create or Edit Shipment
@@ -570,9 +606,18 @@ export default function App() {
 
           {userProfile.isSignedIn ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#ffffff', padding: '4px 12px 4px 5px', borderRadius: '9999px', border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-sm)' }}>
-              <img src={userProfile.avatar} alt={userProfile.name} referrerPolicy="no-referrer" style={{ width: '30px', height: '30px', borderRadius: '50%', objectFit: 'cover' }} />
+              {userProfile.avatar ? (
+                <img src={userProfile.avatar} alt={userProfile.name} referrerPolicy="no-referrer" style={{ width: '30px', height: '30px', borderRadius: '50%', objectFit: 'cover' }} />
+              ) : (
+                <div style={{ width: '30px', height: '30px', borderRadius: '50%', background: '#2563eb', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', fontSize: '0.8rem' }}>
+                  {userProfile.name?.charAt(0)?.toUpperCase() || 'U'}
+                </div>
+              )}
               <div style={{ lineHeight: 1.15 }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: '700', color: '#0f172a' }}>{userProfile.name}</div>
+                <div style={{ fontSize: '0.78rem', fontWeight: '700', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  {userProfile.name}
+                  <span className="pill pill-emerald" style={{ padding: '1px 6px', fontSize: '0.6rem' }}>{userProfile.role || 'Dispatcher'}</span>
+                </div>
                 <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{userProfile.email}</div>
               </div>
               <button onClick={handleGoogleSignOut} style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex', marginLeft: '2px' }} title="Chiqish">
@@ -580,7 +625,12 @@ export default function App() {
               </button>
             </div>
           ) : (
-            <div ref={googleBtnRef} style={{ minHeight: '36px', display: 'flex', alignItems: 'center' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div ref={googleBtnRef} style={{ minHeight: '36px', display: 'flex', alignItems: 'center' }} />
+              <button onClick={() => setShowAuthModal(true)} className="btn btn-white" style={{ padding: '0.45rem 0.9rem', fontSize: '0.8rem' }}>
+                <Lock size={13} /> Email Kirish
+              </button>
+            </div>
           )}
         </div>
       </header>
@@ -1465,6 +1515,65 @@ export default function App() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
               <button onClick={() => window.print()} className="btn btn-primary"><Printer size={15} /> Chop Etish (Print)</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* MODAL: JWT EMAIL KIRISH / RO'YXATDAN O'TISH                           */}
+      {/* ===================================================================== */}
+      {showAuthModal && (
+        <div className="modal-overlay" onClick={() => setShowAuthModal(false)}>
+          <div className="modal-content" style={{ maxWidth: '440px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <ShieldCheck size={20} color="#2563eb" />
+                <h3 style={{ fontSize: '1.2rem', fontWeight: '800' }}>JWT Autentifikatsiya</h3>
+              </div>
+              <button onClick={() => setShowAuthModal(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', background: '#f1f5f9', padding: '0.3rem', borderRadius: '12px', marginBottom: '1.25rem' }}>
+              <button type="button" onClick={() => setAuthTab('login')} className={`btn ${authTab === 'login' ? 'btn-primary' : ''}`} style={{ padding: '0.45rem', background: authTab === 'login' ? undefined : 'transparent', color: authTab === 'login' ? '#fff' : '#475569', boxShadow: 'none' }}>
+                Kirish
+              </button>
+              <button type="button" onClick={() => setAuthTab('register')} className={`btn ${authTab === 'register' ? 'btn-primary' : ''}`} style={{ padding: '0.45rem', background: authTab === 'register' ? undefined : 'transparent', color: authTab === 'register' ? '#fff' : '#475569', boxShadow: 'none' }}>
+                Ro'yxatdan o'tish
+              </button>
+            </div>
+
+            <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {authTab === 'register' && (
+                <>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>To'liq Ism *</label>
+                    <input type="text" placeholder="Ne'matulloh Mansurov" value={authForm.name} onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })} required />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Lavozim (Role)</label>
+                    <select value={authForm.role} onChange={(e) => setAuthForm({ ...authForm, role: e.target.value })}>
+                      <option value="Dispatcher">Dispatcher (Dispetcher)</option>
+                      <option value="Admin">Admin (Menejer)</option>
+                      <option value="Driver">Driver (Haydovchi)</option>
+                    </select>
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Email *</label>
+                <input type="email" placeholder="example@gmail.com" value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} required />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Parol (kamida 6 belgi) *</label>
+                <input type="password" placeholder="••••••••" value={authForm.password} onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} required />
+              </div>
+
+              <button type="submit" disabled={authSubmitting} className="btn btn-primary" style={{ marginTop: '0.4rem', padding: '0.8rem' }}>
+                {authSubmitting ? 'Tekshirilmoqda...' : authTab === 'login' ? 'Kirish (JWT Token olish)' : 'Ro\'yxatdan o\'tish'}
+              </button>
+            </form>
           </div>
         </div>
       )}

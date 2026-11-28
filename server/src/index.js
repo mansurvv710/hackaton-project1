@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
 import shipmentRoutes from './routes/shipmentRoutes.js';
 import vehicleRoutes from './routes/vehicleRoutes.js';
+import authRoutes from './routes/authRoutes.js';
 import { getLogisticsStats } from './controllers/vehicleController.js';
 
 dotenv.config();
@@ -45,6 +46,7 @@ app.get('/api/health', (req, res) => {
 app.get('/api/stats/summary', getLogisticsStats);
 
 // REST API Routes
+app.use('/api/auth', authRoutes);
 app.use('/api/shipments', shipmentRoutes);
 app.use('/api/vehicles', vehicleRoutes);
 
