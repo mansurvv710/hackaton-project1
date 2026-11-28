@@ -69,6 +69,16 @@ export const createVehicle = async (vehicleData) => {
   return res.data;
 };
 
+export const updateVehicle = async (id, vehicleData) => {
+  const res = await api.put(`/vehicles/${id}`, vehicleData);
+  return res.data;
+};
+
+export const deleteVehicle = async (id) => {
+  const res = await api.delete(`/vehicles/${id}`);
+  return res.data;
+};
+
 export const getVehicleShipments = async (vehicleId) => {
   const res = await api.get(`/vehicles/${vehicleId}/shipments`);
   return res.data;

@@ -1,46 +1,7 @@
 import mongoose from 'mongoose';
 import { Vehicle } from '../models/Vehicle.js';
 import { Shipment } from '../models/Shipment.js';
-
-// Hakaton In-Memory Fallback
-let inMemoryVehicles = [
-  {
-    _id: 'v-101',
-    driverName: 'Rustam Rahimov',
-    phone: '+998 90 123 45 67',
-    vehicleType: 'Fura (20 tonna)',
-    plateNumber: '01 777 AAA',
-    maxCapacityKg: 20000,
-    currentWeightKg: 14500,
-    status: 'Yo\'lda',
-    assignedRoute: 'Toshkent - Samarqand - Buxoro',
-    createdAt: new Date().toISOString()
-  },
-  {
-    _id: 'v-102',
-    driverName: 'Jasur Karimov',
-    phone: '+998 93 987 65 43',
-    vehicleType: 'Isuzu (5 tonna)',
-    plateNumber: '10 456 BBB',
-    maxCapacityKg: 5000,
-    currentWeightKg: 5000, // To'lgan transport (Biznes qoidani tekshirish uchun)
-    status: 'Yuklanmoqda',
-    assignedRoute: 'Toshkent - Farg\'ona - Andijon',
-    createdAt: new Date().toISOString()
-  },
-  {
-    _id: 'v-103',
-    driverName: 'Azizbek Qodirov',
-    phone: '+998 99 555 11 22',
-    vehicleType: 'Gazel (1.5 tonna)',
-    plateNumber: '01 123 CCC',
-    maxCapacityKg: 1500,
-    currentWeightKg: 450,
-    status: 'Bo\'sh',
-    assignedRoute: 'Toshkent shahar ichida',
-    createdAt: new Date().toISOString()
-  }
-];
+import { memoryStore } from '../config/memoryStore.js';
 
 const isDbConnected = () => mongoose.connection.readyState === 1;
 
@@ -59,7 +20,7 @@ export const getVehicles = async (req, res) => {
       return res.status(200).json({ success: true, count: vehicles.length, data: vehicles });
     }
 
-    let filtered = [...inMemoryVehicles];
+    let filtered = [...memoryStore.vehicles];
     if (status && status !== 'Hammasi') filtered = filtered.filter(v => v.status === status);
     if (type && type !== 'Hammasi') filtered = filtered.filter(v => v.vehicleType === type);
 
@@ -78,10 +39,10 @@ export const createVehicle = async (req, res) => {
     if (!driverName || driverName.trim().length < 2) {
       return res.status(400).json({ error: 'Haydovchi ismi kamida 2 ta belgidan iborat bo\'lishi shart' });
     }
-    if (!phone) {
-      return res.status(400).json({ error: 'Telefon raqami kiritilishi shart' });
+    if (!phone || phone.trim().length < 5) {
+      return res.status(400).json({ error: 'Telefon raqami to\'g\'ri kiritilishi shart' });
     }
-    if (!plateNumber) {
+    if (!plateNumber || plateNumber.trim().length < 3) {
       return res.status(400).json({ error: 'Davlat raqami (Plate number) kiritilishi shart' });
     }
     if (!maxCapacityKg || isNaN(maxCapacityKg) || Number(maxCapacityKg) < 100) {
@@ -96,7 +57,7 @@ export const createVehicle = async (req, res) => {
       maxCapacityKg: Number(maxCapacityKg),
       currentWeightKg: 0,
       status: 'Bo\'sh',
-      assignedRoute: assignedRoute || 'Toshkent - Samarqand'
+      assignedRoute: assignedRoute?.trim() || 'Toshkent - Samarqand'
     };
 
     if (isDbConnected()) {
@@ -109,10 +70,77 @@ export const createVehicle = async (req, res) => {
       ...vehicleData,
       createdAt: new Date().toISOString()
     };
-    inMemoryVehicles.unshift(mockCreated);
+    memoryStore.vehicles.unshift(mockCreated);
     return res.status(201).json({ success: true, data: mockCreated });
   } catch (err) {
     return res.status(400).json({ error: err.message });
+  }
+};
+
+// @desc    Transport vositasini tahrirlash
+// @route   PUT /api/vehicles/:id
+export const updateVehicle = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { driverName, phone, vehicleType, plateNumber, maxCapacityKg, status, assignedRoute } = req.body;
+
+    if (isDbConnected()) {
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(400).json({ error: 'Yaroqsiz transport ID' });
+      }
+      const updated = await Vehicle.findByIdAndUpdate(
+        id,
+        { driverName, phone, vehicleType, plateNumber, maxCapacityKg, status, assignedRoute },
+        { new: true, runValidators: true }
+      );
+      if (!updated) return res.status(404).json({ error: 'Transport topilmadi' });
+      return res.status(200).json({ success: true, data: updated });
+    }
+
+    const idx = memoryStore.vehicles.findIndex(v => v._id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Transport topilmadi' });
+
+    memoryStore.vehicles[idx] = {
+      ...memoryStore.vehicles[idx],
+      ...(driverName && { driverName: driverName.trim() }),
+      ...(phone && { phone: phone.trim() }),
+      ...(vehicleType && { vehicleType }),
+      ...(plateNumber && { plateNumber: plateNumber.trim().toUpperCase() }),
+      ...(maxCapacityKg !== undefined && { maxCapacityKg: Number(maxCapacityKg) }),
+      ...(status && { status }),
+      ...(assignedRoute && { assignedRoute: assignedRoute.trim() })
+    };
+    return res.status(200).json({ success: true, data: memoryStore.vehicles[idx] });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+};
+
+// @desc    Transport vositasini o'chirish
+// @route   DELETE /api/vehicles/:id
+export const deleteVehicle = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (isDbConnected()) {
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(400).json({ error: 'Yaroqsiz transport ID' });
+      }
+      const deleted = await Vehicle.findByIdAndDelete(id);
+      if (!deleted) return res.status(404).json({ error: 'Transport topilmadi' });
+      await Shipment.updateMany({ vehicleId: id }, { $unset: { vehicleId: '' } });
+      return res.status(200).json({ success: true, message: 'Transport o\'chirildi', id });
+    }
+
+    const idx = memoryStore.vehicles.findIndex(v => v._id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Transport topilmadi' });
+    memoryStore.vehicles.splice(idx, 1);
+    memoryStore.shipments.forEach(s => {
+      if (s.vehicleId === id) s.vehicleId = null;
+    });
+    return res.status(200).json({ success: true, message: 'Transport o\'chirildi', id });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
   }
 };
 
@@ -130,24 +158,7 @@ export const getVehicleShipments = async (req, res) => {
       return res.status(200).json({ success: true, count: shipments.length, data: shipments });
     }
 
-    // In memory
-    const shipments = [
-      {
-        _id: 's-501',
-        trackingNumber: 'TRK-98214',
-        senderName: 'Artel Logistics',
-        receiverName: 'Samarqand Savdo Markazi',
-        originCity: 'Toshkent',
-        destinationCity: 'Samarqand',
-        weightKg: 4500,
-        cargoType: 'Standart Yuk',
-        status: 'Yo\'lda',
-        price: 2800000,
-        vehicleId: id,
-        createdAt: new Date().toISOString()
-      }
-    ];
-
+    const shipments = memoryStore.shipments.filter(s => s.vehicleId === id);
     return res.status(200).json({ success: true, count: shipments.length, data: shipments });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -160,7 +171,6 @@ export const getLogisticsStats = async (req, res) => {
   try {
     if (isDbConnected()) {
       const totalVehicles = await Vehicle.countDocuments();
-      const totalShipments = await Shipment.countDocuments();
       const shipments = await Shipment.find();
       const deliveredCount = shipments.filter(s => s.status === 'Yetkazildi').length;
       const inTransitCount = shipments.filter(s => s.status === 'Yo\'lda').length;
@@ -171,7 +181,7 @@ export const getLogisticsStats = async (req, res) => {
         success: true,
         data: {
           totalVehicles,
-          totalShipments,
+          totalShipments: shipments.length,
           deliveredCount,
           inTransitCount,
           totalWeightTons: (totalWeightKg / 1000).toFixed(1),
@@ -180,15 +190,19 @@ export const getLogisticsStats = async (req, res) => {
       });
     }
 
+    const shipments = memoryStore.shipments;
+    const totalWeightKg = shipments.reduce((sum, s) => sum + (s.weightKg || 0), 0);
+    const totalRevenue = shipments.reduce((sum, s) => sum + (s.price || 0), 0);
+
     return res.status(200).json({
       success: true,
       data: {
-        totalVehicles: inMemoryVehicles.length,
-        totalShipments: 4,
-        deliveredCount: 1,
-        inTransitCount: 2,
-        totalWeightTons: '19.9',
-        totalRevenue: 12400000
+        totalVehicles: memoryStore.vehicles.length,
+        totalShipments: shipments.length,
+        deliveredCount: shipments.filter(s => s.status === 'Yetkazildi').length,
+        inTransitCount: shipments.filter(s => s.status === 'Yo\'lda').length,
+        totalWeightTons: (totalWeightKg / 1000).toFixed(1),
+        totalRevenue
       }
     });
   } catch (err) {
