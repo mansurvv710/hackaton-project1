@@ -13,7 +13,7 @@ export const memoryStore = {
       maxCapacityKg: 20000,
       currentWeightKg: 14500,
       status: 'Yo\'lda',
-      assignedRoute: 'Toshkent - Samarqand - Buxoro',
+      assignedRoute: 'Toshkent - Samarqand - Buxoro - Nukus',
       createdAt: new Date().toISOString()
     },
     {
@@ -25,7 +25,7 @@ export const memoryStore = {
       maxCapacityKg: 5000,
       currentWeightKg: 5000,
       status: 'Yuklanmoqda',
-      assignedRoute: 'Toshkent - Farg\'ona - Andijon',
+      assignedRoute: 'Toshkent - Olmaota - Moskva',
       createdAt: new Date().toISOString()
     },
     {

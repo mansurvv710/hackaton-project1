@@ -44,12 +44,12 @@ import {
 import LiveRouteMap from './components/LiveRouteMap';
 import Truck3DVisualizer from './components/Truck3DVisualizer';
 
-const CITIES = ['Toshkent', 'Samarqand', 'Buxoro', 'Farg\'ona', 'Andijon', 'Namangan', 'Navoiy', 'Qarshi', 'Urganch', 'Nukus'];
+const CITIES = ['Toshkent', 'Samarqand', 'Buxoro', 'Farg\'ona', 'Andijon', 'Namangan', 'Navoiy', 'Qarshi', 'Urganch', 'Nukus', 'Olmaota', 'Moskva', 'Istanbul', 'Dubay'];
 const STATUSES = ['Hammasi', 'Qabul qilindi', 'Yuklanmoqda', 'Yo\'lda', 'Yetkazildi', 'Bekor qilindi'];
 const CARGO_TYPES = ['Hammasi', 'Standart Yuk', 'Tez buziluvchi (Sovutgichli)', 'Xavfli / Kimyoviy', 'Hujjatlar / Posilka'];
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '404453249513-m92q8jk1smlqs5mvge4r1lrl31csnits.apps.googleusercontent.com';
 
-// Real Uzbekistan inter-city coordinates (approx km from Tashkent) for realistic AI Route Engine
+// Real Uzbekistan & International inter-city road distances (km)
 const CITY_KM_FROM_TASHKENT = {
   'Toshkent': 0,
   'Samarqand': 310,
@@ -60,7 +60,11 @@ const CITY_KM_FROM_TASHKENT = {
   'Navoiy': 475,
   'Qarshi': 450,
   'Urganch': 980,
-  'Nukus': 1120
+  'Nukus': 1240,
+  'Olmaota': 820,
+  'Moskva': 3350,
+  'Istanbul': 4820,
+  'Dubay': 3120
 };
 
 function calculateRealDistance(origin, destination) {
@@ -889,7 +893,7 @@ export default function App() {
 
                 <div className="lux-card" style={{ padding: '1.15rem' }}>
                   <div style={{ fontSize: '0.82rem', fontWeight: '700', marginBottom: '0.2rem' }}>Average speed</div>
-                  <div className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: '700', color: '#0f172a', marginBottom: '0.65rem' }}>60-80 km/h</div>
+                  <div className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: '700', color: '#0f172a', marginBottom: '0.65rem' }}>78-86 km/h</div>
                   <div style={{ display: 'flex', gap: '4px', marginBottom: '0.65rem', alignItems: 'center' }}>
                     <div style={{ height: '12px', flex: 1, borderRadius: '4px', background: '#fecaca' }} />
                     <div style={{ height: '16px', flex: 1, borderRadius: '4px', background: '#10b981', border: '2px solid #fff', boxShadow: '0 2px 6px rgba(16,185,129,0.4)' }} />
