@@ -1,28 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Truck,
   Package,
   MapPin,
-  Weight,
-  DollarSign,
   Search,
   Plus,
   CheckCircle,
   AlertTriangle,
-  Clock,
   Sparkles,
   ArrowRight,
   RefreshCw,
   Trash2,
-  ChevronLeft,
-  ShieldCheck,
   Zap,
   Phone,
-  User,
   LogOut,
   X,
   Layers,
-  Fuel
+  Fuel,
+  Eye,
+  Thermometer,
+  Map as MapIcon,
+  Bell,
+  Maximize2,
+  ShieldCheck,
+  FileText,
+  Edit3
 } from 'lucide-react';
 import {
   getShipments,
@@ -40,40 +42,65 @@ const CITIES = ['Toshkent', 'Samarqand', 'Buxoro', 'Farg\'ona', 'Andijon', 'Nama
 const STATUSES = ['Hammasi', 'Qabul qilindi', 'Yuklanmoqda', 'Yo\'lda', 'Yetkazildi', 'Bekor qilindi'];
 const CARGO_TYPES = ['Hammasi', 'Standart Yuk', 'Tez buziluvchi (Sovutgichli)', 'Xavfli / Kimyoviy', 'Hujjatlar / Posilka'];
 
+// Luxury Scroll Reveal Component (skroll kechikishli animatsiya)
+function Reveal({ children, delay = 0, className = '', style = {} }) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.unobserve(el);
+        }
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      className={`reveal ${visible ? 'is-visible' : ''} ${className}`}
+      style={{ '--delay': `${delay}ms`, ...style }}
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function App() {
-  // Navigation: 'dispatch' | 'fleet' | 'ai-routes'
   const [currentView, setCurrentView] = useState('dispatch');
 
-  // Google OAuth State
+  // Google OAuth Profile State
   const [userProfile, setUserProfile] = useState({
     isSignedIn: true,
     name: 'Ne\'matulloh Mansurov',
     email: 'nmatullohmansurov@gmail.com',
-    role: 'Bosh Dispetcher & Logistika Menejeri',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces'
   });
 
-  // Data states
+  // Data
   const [shipments, setShipments] = useState([]);
   const [vehicles, setVehicles] = useState([]);
-  const [selectedVehicle, setSelectedVehicle] = useState(null);
+  const [activeVehicleId, setActiveVehicleId] = useState('v-101');
+  const [selectedCargoSlot, setSelectedCargoSlot] = useState(null);
+  const [selectedVehicleModal, setSelectedVehicleModal] = useState(null);
   const [vehicleShipments, setVehicleShipments] = useState([]);
-  const [stats, setStats] = useState({
-    totalVehicles: 3,
-    totalShipments: 4,
-    deliveredCount: 1,
-    inTransitCount: 2,
-    totalWeightTons: '19.9',
-    totalRevenue: 12400000
-  });
   const [healthStatus, setHealthStatus] = useState(null);
 
   // Filters
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('Hammasi');
-  const [selectedCargo, setSelectedCargo] = useState('Hammasi');
 
-  // UI state
+  // UI States
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -82,56 +109,57 @@ export default function App() {
   const [showShipmentModal, setShowShipmentModal] = useState(false);
   const [showVehicleModal, setShowVehicleModal] = useState(false);
 
-  // Form: Shipment
+  // Forms
   const [shipmentForm, setShipmentForm] = useState({
     senderName: '',
     receiverName: '',
     originCity: 'Toshkent',
     destinationCity: 'Samarqand',
-    weightKg: 2500,
+    weightKg: 1500,
     cargoType: 'Standart Yuk',
     price: 1800000,
     vehicleId: '',
     deliveryNotes: 'Ehtiyotkorlik bilan yetkazilsin.'
   });
 
-  // Form: Vehicle
   const [vehicleForm, setVehicleForm] = useState({
     driverName: '',
     phone: '+998 90 ',
-    vehicleType: 'Isuzu (5 tonna)',
+    vehicleType: 'Fura (20 tonna)',
     plateNumber: '',
-    maxCapacityKg: 5000,
+    maxCapacityKg: 20000,
     assignedRoute: 'Toshkent - Samarqand'
   });
 
-  // AI Optimizer State
+  // AI Route Optimizer
   const [aiOrigin, setAiOrigin] = useState('Toshkent');
   const [aiDestination, setAiDestination] = useState('Nukus');
   const [aiWeight, setAiWeight] = useState(12000);
   const [aiResult, setAiResult] = useState(null);
   const [aiLoading, setAiLoading] = useState(false);
 
-  // Load Data
   const loadData = async () => {
     setLoading(true);
     setErrorMessage('');
     try {
-      const [shipmentsRes, vehiclesRes, statsRes, healthRes] = await Promise.all([
-        getShipments({ search, status: selectedStatus, cargoType: selectedCargo }),
+      const [shipmentsRes, vehiclesRes, healthRes] = await Promise.all([
+        getShipments({ search, status: selectedStatus }),
         getVehicles(),
-        getLogisticsStats().catch(() => ({ data: null })),
         checkHealth().catch(() => null)
       ]);
 
-      setShipments(shipmentsRes.data || []);
+      const fetchedShipments = shipmentsRes.data || [];
       const fetchedVehicles = vehiclesRes.data || [];
+      setShipments(fetchedShipments);
       setVehicles(fetchedVehicles);
-      if (statsRes.data) setStats(statsRes.data);
       setHealthStatus(healthRes);
 
-      if (fetchedVehicles.length > 0 && !shipmentForm.vehicleId) {
-        setShipmentForm(prev => ({ ...prev, vehicleId: fetchedVehicles[0]._id }));
+      if (fetchedVehicles.length > 0) {
+        const exists = fetchedVehicles.some(v => v._id === activeVehicleId);
+        if (!exists) setActiveVehicleId(fetchedVehicles[0]._id);
+        if (!shipmentForm.vehicleId) {
+          setShipmentForm(prev => ({ ...prev, vehicleId: fetchedVehicles[0]._id }));
+        }
       }
     } catch (err) {
       setErrorMessage(err.message);
@@ -142,100 +170,78 @@ export default function App() {
 
   useEffect(() => {
     loadData();
-  }, [selectedStatus, selectedCargo]);
+  }, [selectedStatus]);
 
   const handleSearch = (e) => {
     e.preventDefault();
     loadData();
   };
 
-  // Google OAuth Mock login/logout
   const toggleGoogleAuth = () => {
     if (userProfile.isSignedIn) {
       setUserProfile(prev => ({ ...prev, isSignedIn: false }));
-      setSuccessMessage('Tizimdan muvaffaqiyatli chiqdingiz.');
+      setSuccessMessage('Tizimdan chiqildi.');
     } else {
       setUserProfile(prev => ({ ...prev, isSignedIn: true }));
       setSuccessMessage('Google hisobi orqali muvaffaqiyatli kirildi!');
     }
   };
 
-  // Create Shipment (Server validation + Business rule enforcement)
   const handleCreateShipment = async (e) => {
     e.preventDefault();
     setErrorMessage('');
     try {
       const res = await createShipment(shipmentForm);
-      setSuccessMessage(`Yangi yuk qabul qilindi! Tracking raqami: ${res.data.trackingNumber}`);
+      setSuccessMessage(`Yuk qabul qilindi! Tracking: ${res.data.trackingNumber}`);
       setShowShipmentModal(false);
-      setShipments(prev => [res.data, ...prev]);
-      setShipmentForm({
-        senderName: '',
-        receiverName: '',
-        originCity: 'Toshkent',
-        destinationCity: 'Samarqand',
-        weightKg: 2500,
-        cargoType: 'Standart Yuk',
-        price: 1800000,
-        vehicleId: vehicles[0]?._id || '',
-        deliveryNotes: 'Ehtiyotkorlik bilan yetkazilsin.'
-      });
-      loadData();
+      await loadData();
     } catch (err) {
       setErrorMessage(err.message);
     }
   };
 
-  // Quick Status Updater
   const handleStatusChange = async (shipmentId, newStatus) => {
     try {
       await updateShipment(shipmentId, { status: newStatus });
       setShipments(prev => prev.map(s => s._id === shipmentId ? { ...s, status: newStatus } : s));
-      setSuccessMessage(`Yuk holati "${newStatus}" ga o'zgartirildi!`);
+      if (selectedCargoSlot?._id === shipmentId) {
+        setSelectedCargoSlot(prev => ({ ...prev, status: newStatus }));
+      }
+      setSuccessMessage(`Holat "${newStatus}" ga yangilandi`);
     } catch (err) {
       setErrorMessage(err.message);
     }
   };
 
-  // Delete Shipment
   const handleDeleteShipment = async (id, e) => {
     e?.stopPropagation();
-    if (!window.confirm('Rostdan ham ushbu yuk jo\'natmasini o\'chirmoqchimisiz?')) return;
-
+    if (!window.confirm('Yuk jo\'natmasini o\'chirmoqchimisiz?')) return;
     try {
       await deleteShipment(id);
       setShipments(prev => prev.filter(s => s._id !== id));
-      setSuccessMessage('Yuk jo\'natmasi o\'chirildi');
+      if (selectedCargoSlot?._id === id) setSelectedCargoSlot(null);
+      setSuccessMessage('Yuk o\'chirildi');
     } catch (err) {
       setErrorMessage(err.message);
     }
   };
 
-  // Create Vehicle
   const handleCreateVehicle = async (e) => {
     e.preventDefault();
     setErrorMessage('');
     try {
       const res = await createVehicle(vehicleForm);
-      setSuccessMessage('Yangi transport vositasi flotga qo\'shildi!');
+      setSuccessMessage('Yangi transport flotga qo\'shildi!');
       setShowVehicleModal(false);
       setVehicles(prev => [res.data, ...prev]);
-      setVehicleForm({
-        driverName: '',
-        phone: '+998 90 ',
-        vehicleType: 'Isuzu (5 tonna)',
-        plateNumber: '',
-        maxCapacityKg: 5000,
-        assignedRoute: 'Toshkent - Samarqand'
-      });
+      setActiveVehicleId(res.data._id);
     } catch (err) {
       setErrorMessage(err.message);
     }
   };
 
-  // View Vehicle Shipments (2-bog'langan model)
-  const openVehicleShipments = async (vehicle) => {
-    setSelectedVehicle(vehicle);
+  const openVehicleShipmentsModal = async (vehicle) => {
+    setSelectedVehicleModal(vehicle);
     try {
       const res = await getVehicleShipments(vehicle._id);
       setVehicleShipments(res.data || []);
@@ -244,7 +250,6 @@ export default function App() {
     }
   };
 
-  // AI Route Optimizer
   const handleAiOptimize = (e) => {
     e.preventDefault();
     setAiLoading(true);
@@ -254,484 +259,717 @@ export default function App() {
         origin: aiOrigin,
         destination: aiDestination,
         distanceKm: 1050,
-        recommendedVehicle: aiWeight > 5000 ? 'Fura (20 tonna)' : 'Isuzu (5 tonna)',
-        fuelLiters: Math.round(1050 * 0.32),
-        estimatedHours: '14 soat 30 daqiqa',
-        co2Reduction: '18% tejash (Smart Route)'
+        recommendedVehicle: aiWeight > 5000 ? 'MAN TGX (20 tonna)' : 'Isuzu (5 tonna)',
+        fuelLiters: Math.round(1050 * 0.31),
+        estimatedHours: '14 soat 20 daqiqa',
+        co2Reduction: '18% yoqilg\'i tejamkorligi'
       });
-    }, 1000);
+    }, 800);
+  };
+
+  // Active vehicle for Hero Telemetry
+  const activeVehicle = vehicles.find(v => v._id === activeVehicleId) || vehicles[0] || {
+    _id: 'v-101',
+    driverName: 'Rustam Rahimov',
+    phone: '+998 90 123 45 67',
+    vehicleType: 'MAN TGX (20t)',
+    plateNumber: '01 777 AAA',
+    maxCapacityKg: 20000,
+    currentWeightKg: 14500,
+    status: 'Yo\'lda',
+    assignedRoute: 'Toshkent - Samarqand - Buxoro'
+  };
+
+  const activeVehicleShipments = shipments.filter(
+    s => (s.vehicleId?._id || s.vehicleId) === activeVehicle._id
+  );
+
+  const usedCapacityPct = Math.min(100, Math.round(((activeVehicle.currentWeightKg || 0) / (activeVehicle.maxCapacityKg || 1)) * 100));
+  const usedVolumeM3 = Math.round((usedCapacityPct / 100) * 45);
+
+  // Build 8 trailer cargo slots (mix of loaded shipments + empty slots)
+  const trailerSlots = Array.from({ length: 8 }, (_, idx) => {
+    const shipment = activeVehicleShipments[idx] || null;
+    return {
+      code: `BX-0${idx + 1}`,
+      shipment
+    };
+  });
+
+  const openAddShipmentForVehicle = () => {
+    setShipmentForm(prev => ({ ...prev, vehicleId: activeVehicle._id }));
+    setShowShipmentModal(true);
   };
 
   return (
     <div className="container">
-      {/* Top Navbar */}
-      <header style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+      {/* ===================================================================== */}
+      {/* LUXURY TOP NAVBAR                                                     */}
+      {/* ===================================================================== */}
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', cursor: 'pointer' }} onClick={() => setCurrentView('dispatch')}>
-          <div style={{ background: 'linear-gradient(135deg, #06b6d4, #0284c7)', padding: '10px', borderRadius: '14px', display: 'flex', boxShadow: '0 4px 15px rgba(6, 182, 212, 0.4)' }}>
-            <Truck size={28} color="#fff" />
+          <div style={{ width: '44px', height: '44px', borderRadius: '14px', background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 20px -4px rgba(37, 99, 235, 0.45)' }}>
+            <Truck size={22} color="#fff" />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <h1 style={{ fontSize: '1.75rem', fontWeight: '800', letterSpacing: '-0.02em', background: 'linear-gradient(to right, #fff, #94a3b8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+              <span style={{ fontSize: '1.35rem', fontWeight: '800', letterSpacing: '-0.03em', color: '#0f172a' }}>
                 LogiFlow Pro
-              </h1>
-              <span className="badge badge-cyan" style={{ fontSize: '0.65rem' }}>
-                <Zap size={12} /> Logistics & Mobility
+              </span>
+              <span className="pill pill-blue" style={{ fontSize: '0.68rem' }}>
+                <span className="pill-dot" style={{ background: '#2563eb' }} />
+                {healthStatus?.database === 'Connected (Atlas)' ? 'Atlas Live' : 'Live System'}
               </span>
             </div>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-              Milliy Smart Yuk Tashish va Transport Floti Boshqaruvi
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              Smart Fleet Telemetry & Logistics Command
             </p>
           </div>
         </div>
 
-        {/* Google OAuth & Navigation */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          {/* Navigation Buttons */}
+        {/* Center Navigation Pills */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: '#ffffff', padding: '0.35rem', borderRadius: '9999px', border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-sm)' }}>
           <button
             onClick={() => setCurrentView('dispatch')}
-            className={`btn ${currentView === 'dispatch' ? 'btn-cyan' : 'btn-secondary'}`}
+            className={`btn ${currentView === 'dispatch' ? 'btn-primary' : ''}`}
+            style={{ padding: '0.5rem 1.1rem', background: currentView === 'dispatch' ? undefined : 'transparent', color: currentView === 'dispatch' ? '#fff' : 'var(--text-secondary)', boxShadow: currentView === 'dispatch' ? undefined : 'none' }}
           >
-            <Package size={16} /> Yuklar Dispetcheri
+            Telemetry & Yuklar
           </button>
-
           <button
             onClick={() => setCurrentView('fleet')}
-            className={`btn ${currentView === 'fleet' ? 'btn-emerald' : 'btn-secondary'}`}
+            className={`btn ${currentView === 'fleet' ? 'btn-primary' : ''}`}
+            style={{ padding: '0.5rem 1.1rem', background: currentView === 'fleet' ? undefined : 'transparent', color: currentView === 'fleet' ? '#fff' : 'var(--text-secondary)', boxShadow: currentView === 'fleet' ? undefined : 'none' }}
           >
-            <Truck size={16} /> Transport Floti
+            Transport Floti ({vehicles.length})
           </button>
-
           <button
             onClick={() => setCurrentView('ai-routes')}
-            className={`btn ${currentView === 'ai-routes' ? 'btn-cyan' : 'btn-secondary'}`}
+            className={`btn ${currentView === 'ai-routes' ? 'btn-primary' : ''}`}
+            style={{ padding: '0.5rem 1.1rem', background: currentView === 'ai-routes' ? undefined : 'transparent', color: currentView === 'ai-routes' ? '#fff' : 'var(--text-secondary)', boxShadow: currentView === 'ai-routes' ? undefined : 'none' }}
           >
-            <Sparkles size={16} /> AI Marshrutlar
+            <Sparkles size={14} /> AI Marshrut
+          </button>
+        </div>
+
+        {/* Right Actions & Google OAuth */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+          <button onClick={() => setShowVehicleModal(true)} className="btn btn-primary">
+            <Plus size={16} /> Add vehicle
           </button>
 
-          {/* Google Profile or Sign In Button */}
+          <button onClick={openAddShipmentForVehicle} className="icon-circle-btn" title="Yangi yuk qo'shish">
+            <Package size={17} />
+          </button>
+          <button onClick={loadData} className="icon-circle-btn" title="Yangilash">
+            <RefreshCw size={16} className={loading ? 'spin' : ''} />
+          </button>
+
           {userProfile.isSignedIn ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255,255,255,0.06)', padding: '4px 12px 4px 6px', borderRadius: '30px', border: '1px solid var(--border-color)' }}>
-              <img
-                src={userProfile.avatar}
-                alt="Google avatar"
-                style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover' }}
-              />
-              <div style={{ fontSize: '0.82rem', fontWeight: '600' }}>{userProfile.name}</div>
-              <button
-                onClick={toggleGoogleAuth}
-                style={{ background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer', display: 'flex', marginLeft: '4px' }}
-                title="Chiqish"
-              >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#ffffff', padding: '4px 12px 4px 5px', borderRadius: '9999px', border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-sm)' }}>
+              <img src={userProfile.avatar} alt="Google Profile" style={{ width: '30px', height: '30px', borderRadius: '50%', objectFit: 'cover' }} />
+              <span style={{ fontSize: '0.8rem', fontWeight: '600', color: '#0f172a' }}>{userProfile.name}</span>
+              <button onClick={toggleGoogleAuth} style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex' }} title="Chiqish">
                 <LogOut size={14} />
               </button>
             </div>
           ) : (
-            <button
-              onClick={toggleGoogleAuth}
-              className="btn btn-secondary"
-              style={{ background: '#fff', color: '#1e293b', fontWeight: '700' }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24">
+            <button onClick={toggleGoogleAuth} className="btn btn-white">
+              <svg width="15" height="15" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.87c2.26-2.09 3.67-5.17 3.67-9.15z"/>
                 <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.87-3.05c-1.08.72-2.45 1.16-4.06 1.16-3.13 0-5.78-2.11-6.73-4.96H1.27v3.15C3.25 21.31 7.31 24 12 24z"/>
                 <path fill="#FBBC05" d="M5.27 14.24c-.25-.72-.38-1.49-.38-2.24s.13-1.52.38-2.24V6.61H1.27C.46 8.23 0 10.06 0 12s.46 3.77 1.27 5.39l4-3.15z"/>
                 <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.25 2.69 1.27 6.61l4 3.15c.95-2.85 3.6-4.96 6.73-4.96z"/>
               </svg>
-              Google bilan kirish
+              Google kirish
             </button>
           )}
-
-          <button onClick={() => setShowShipmentModal(true)} className="btn btn-cyan">
-            <Plus size={16} /> Yuk Qo'shish
-          </button>
         </div>
       </header>
 
       {/* Global Alerts */}
       {errorMessage && (
-        <div style={{ background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: '12px', padding: '0.85rem 1.25rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#f87171' }}>
-            <AlertTriangle size={20} />
+        <div className="lux-card" style={{ background: '#fef2f2', borderColor: '#fecaca', padding: '0.9rem 1.25rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#dc2626', fontSize: '0.9rem' }}>
+            <AlertTriangle size={18} />
             <strong>Xatolik:</strong> {errorMessage}
           </div>
-          <button onClick={() => setErrorMessage('')} style={{ background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer' }}>
-            <X size={18} />
-          </button>
+          <button onClick={() => setErrorMessage('')} style={{ background: 'transparent', border: 'none', color: '#dc2626', cursor: 'pointer' }}><X size={18} /></button>
         </div>
       )}
 
       {successMessage && (
-        <div style={{ background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.4)', borderRadius: '12px', padding: '0.85rem 1.25rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#34d399' }}>
-            <CheckCircle size={20} />
+        <div className="lux-card" style={{ background: '#ecfdf5', borderColor: '#a7f3d0', padding: '0.9rem 1.25rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#059669', fontSize: '0.9rem', fontWeight: '600' }}>
+            <CheckCircle size={18} />
             <span>{successMessage}</span>
           </div>
-          <button onClick={() => setSuccessMessage('')} style={{ background: 'transparent', border: 'none', color: '#34d399', cursor: 'pointer' }}>
-            <X size={18} />
-          </button>
+          <button onClick={() => setSuccessMessage('')} style={{ background: 'transparent', border: 'none', color: '#059669', cursor: 'pointer' }}><X size={18} /></button>
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* VIEW 1: YUKLAR DISPETCHERI (Shipments Dispatch Dashboard)                 */}
-      {/* ========================================================================= */}
+      {/* ===================================================================== */}
+      {/* VIEW 1: TELEMETRY COMMAND CENTER & YUKLAR DISPETCHERI                 */}
+      {/* ===================================================================== */}
       {currentView === 'dispatch' && (
         <div>
-          {/* Key Metrics */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-            <div className="glass-box" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ background: 'rgba(6, 182, 212, 0.2)', padding: '12px', borderRadius: '12px' }}>
-                <Package size={24} color="#22d3ee" />
-              </div>
-              <div>
-                <div style={{ fontSize: '1.4rem', fontWeight: '800' }}>{shipments.length} ta</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Faol Yuk Jo'natmalari</div>
-              </div>
-            </div>
-
-            <div className="glass-box" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ background: 'rgba(16, 185, 129, 0.2)', padding: '12px', borderRadius: '12px' }}>
-                <Weight size={24} color="#34d399" />
-              </div>
-              <div>
-                <div style={{ fontSize: '1.4rem', fontWeight: '800' }}>
-                  {(shipments.reduce((acc, s) => acc + (s.weightKg || 0), 0) / 1000).toFixed(1)} tonna
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Umumiy Yuk Tonnaji</div>
-              </div>
-            </div>
-
-            <div className="glass-box" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ background: 'rgba(245, 158, 11, 0.2)', padding: '12px', borderRadius: '12px' }}>
-                <Truck size={24} color="#fbbf24" />
-              </div>
-              <div>
-                <div style={{ fontSize: '1.4rem', fontWeight: '800' }}>
-                  {shipments.filter(s => s.status === 'Yo\'lda').length} ta
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Ayni Damda Yo'lda</div>
-              </div>
-            </div>
-
-            <div className="glass-box" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ background: 'rgba(59, 130, 246, 0.2)', padding: '12px', borderRadius: '12px' }}>
-                <DollarSign size={24} color="#60a5fa" />
-              </div>
-              <div>
-                <div style={{ fontSize: '1.4rem', fontWeight: '800' }}>
-                  {(shipments.reduce((acc, s) => acc + (s.price || 0), 0)).toLocaleString('uz-UZ')} so'm
-                </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Umumiy Tushum</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Search & Filter Bar */}
-          <div className="glass-box" style={{ padding: '1.25rem', marginBottom: '1.75rem' }}>
-            <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: '260px', position: 'relative' }}>
-                <input
-                  type="text"
-                  placeholder="Tracking raqami (TRK-...), jo'natuvchi, shahar bo'yicha qidirish..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  style={{ paddingLeft: '2.5rem' }}
-                />
-                <Search size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
-              </div>
-              <button type="submit" className="btn btn-cyan">
-                <Search size={16} /> Qidirish
+          {/* Vehicle Selector Strip */}
+          <Reveal delay={0} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.75rem', marginBottom: '0.75rem' }}>
+            {vehicles.map(v => (
+              <button
+                key={v._id}
+                onClick={() => { setActiveVehicleId(v._id); setSelectedCargoSlot(null); }}
+                className={`btn ${activeVehicle._id === v._id ? 'btn-primary' : 'btn-white'}`}
+                style={{ padding: '0.45rem 1rem', fontSize: '0.8rem' }}
+              >
+                <Truck size={14} /> {v.plateNumber} &bull; {v.vehicleType.split(' ')[0]}
               </button>
-            </form>
+            ))}
+          </Reveal>
 
-            {/* Filter pills */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.35rem' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginRight: '0.5rem' }}>Holati:</span>
-              {STATUSES.map(st => (
-                <button
-                  key={st}
-                  onClick={() => setSelectedStatus(st)}
-                  style={{
-                    padding: '0.35rem 0.85rem',
-                    borderRadius: '20px',
-                    fontSize: '0.8rem',
-                    fontWeight: '600',
-                    border: 'none',
-                    cursor: 'pointer',
-                    background: selectedStatus === st ? 'linear-gradient(135deg, #06b6d4, #0284c7)' : 'rgba(255,255,255,0.06)',
-                    color: selectedStatus === st ? '#fff' : 'var(--text-muted)'
-                  }}
-                >
-                  {st}
+          {/* HERO TELEMETRY BENTO GRID (Reference Image Design) */}
+          <div className="telemetry-hero">
+            {/* LEFT TELEMETRY PANEL */}
+            <Reveal delay={60} className="lux-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '1.25rem' }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
+                  <div>
+                    <h2 style={{ fontSize: '1.65rem', fontWeight: '800', letterSpacing: '-0.03em', color: '#0f172a' }}>
+                      {activeVehicle.vehicleType.split(' ')[0]} {activeVehicle.plateNumber}
+                    </h2>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {activeVehicle.assignedRoute}
+                    </span>
+                  </div>
+                  <span className={`pill ${usedCapacityPct >= 100 ? 'pill-rose' : 'pill-emerald'}`}>
+                    <span className="pill-dot" style={{ background: usedCapacityPct >= 100 ? '#ef4444' : '#10b981' }} />
+                    {activeVehicle.status}
+                  </span>
+                </div>
+
+                {/* Burden & Volume */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1rem' }}>
+                  <div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '2px' }}>Burden</div>
+                    <div className="tabular-nums" style={{ fontSize: '0.92rem', fontWeight: '700' }}>
+                      {activeVehicle.currentWeightKg?.toLocaleString()} / {activeVehicle.maxCapacityKg?.toLocaleString()}kg
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '2px' }}>Used volume</div>
+                    <div className="tabular-nums" style={{ fontSize: '0.92rem', fontWeight: '700' }}>
+                      {usedVolumeM3} / 45 m³
+                    </div>
+                  </div>
+                </div>
+
+                {/* Used Capacity Bar */}
+                <div style={{ marginBottom: '1.25rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '0.4rem' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Used capacity</span>
+                    <strong className="tabular-nums" style={{ color: usedCapacityPct >= 100 ? '#ef4444' : '#0f172a' }}>
+                      {usedCapacityPct}%
+                    </strong>
+                  </div>
+                  <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${usedCapacityPct}%`,
+                        height: '100%',
+                        background: usedCapacityPct >= 100 ? '#ef4444' : '#2563eb',
+                        borderRadius: '9999px',
+                        transition: 'width 0.8s var(--ease-luxury)'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Driver Card */}
+                <div className="lux-subcard" style={{ padding: '0.75rem 0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#dbeafe', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800', fontSize: '0.9rem' }}>
+                      {activeVehicle.driverName?.charAt(0) || 'R'}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Driver</div>
+                      <div style={{ fontSize: '0.88rem', fontWeight: '700' }}>{activeVehicle.driverName}</div>
+                    </div>
+                  </div>
+                  <a href={`tel:${activeVehicle.phone}`} className="icon-circle-btn" style={{ background: '#2563eb', color: '#fff', border: 'none' }} title={activeVehicle.phone}>
+                    <Phone size={15} />
+                  </a>
+                </div>
+
+                {/* Fuel & Temperature Mini Cards */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <div className="lux-subcard" style={{ padding: '0.9rem', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>Fuel</div>
+                    <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', marginBottom: '0.5rem' }}>60%</div>
+                    <div style={{ height: '36px', background: '#e2e8f0', borderRadius: '10px', display: 'flex', alignItems: 'flex-end', overflow: 'hidden' }}>
+                      <div className="bar-striped" style={{ width: '100%', height: '60%' }} />
+                    </div>
+                  </div>
+
+                  <div className="lux-subcard" style={{ padding: '0.9rem', textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%)' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Temperature</div>
+                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: '800', color: '#0f172a', margin: '0.5rem 0' }}>
+                      {activeVehicleShipments.some(s => s.cargoType?.includes('Sovutgichli')) ? '-4°C' : '22°C'}
+                    </div>
+                    <div style={{ fontSize: '0.7rem', color: '#2563eb', fontWeight: '600', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px' }}>
+                      <Thermometer size={12} /> Optimal
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Map & Alerts Pills */}
+              <div style={{ display: 'flex', gap: '0.65rem' }}>
+                <button onClick={() => setCurrentView('ai-routes')} className="btn btn-white" style={{ flex: 1, padding: '0.55rem' }}>
+                  <MapIcon size={15} /> Map
                 </button>
-              ))}
-            </div>
+                <button onClick={openAddShipmentForVehicle} className="btn btn-white" style={{ flex: 1, padding: '0.55rem' }}>
+                  <Bell size={15} /> Alerts
+                  <span style={{ background: '#f59e0b', color: '#fff', fontSize: '0.7rem', fontWeight: '800', padding: '1px 6px', borderRadius: '9999px' }}>
+                    {usedCapacityPct >= 100 ? '1' : '0'}
+                  </span>
+                </button>
+              </div>
+            </Reveal>
+
+            {/* RIGHT HERO: INTERACTIVE TRUCK TRAILER CARGO BAY */}
+            <Reveal delay={140} className="lux-card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+                <div>
+                  <span className="pill pill-blue" style={{ marginBottom: '0.35rem' }}>3D Cargo Bay Visualizer</span>
+                  <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: '#0f172a' }}>
+                    Tirkama Yuk Bo'limi ({activeVehicleShipments.length} ta faol yuk)
+                  </h3>
+                </div>
+                <button onClick={openAddShipmentForVehicle} className="btn btn-primary" style={{ padding: '0.55rem 1.1rem', fontSize: '0.82rem' }}>
+                  <Plus size={15} /> Bo'limga Yuk Ortish
+                </button>
+              </div>
+
+              {/* Truck Trailer Cutaway Container */}
+              <div style={{ background: '#e2e8f0', padding: '10px', borderRadius: '20px', border: '2px solid #cbd5e1', position: 'relative' }}>
+                <div style={{ background: '#f8fafc', borderRadius: '14px', padding: '1rem', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem', minHeight: '240px' }}>
+                  {trailerSlots.map((slot, i) => {
+                    const filled = Boolean(slot.shipment);
+                    const isSelected = filled && selectedCargoSlot?._id === slot.shipment._id;
+
+                    return (
+                      <div
+                        key={slot.code}
+                        onClick={() => filled ? setSelectedCargoSlot(slot.shipment) : openAddShipmentForVehicle()}
+                        className={`cargo-slot ${filled ? 'cargo-slot-filled' : 'cargo-slot-empty'} ${isSelected ? 'cargo-slot-selected' : ''}`}
+                        style={{ minHeight: '108px' }}
+                      >
+                        <div style={{ fontSize: '0.7rem', fontWeight: '700', opacity: filled ? 0.85 : 0.7 }}>
+                          {filled ? slot.shipment.trackingNumber : slot.code}
+                        </div>
+
+                        <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: filled ? 'rgba(255,255,255,0.2)' : '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0.25rem 0' }}>
+                          {filled ? <Eye size={16} color="#fff" /> : <Plus size={16} />}
+                        </div>
+
+                        <div className="tabular-nums" style={{ fontSize: '0.8rem', fontWeight: '700' }}>
+                          {filled ? `${slot.shipment.weightKg?.toLocaleString()} kg` : 'Bo\'sh o\'rin'}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Trailer Chassis & Wheels */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 2rem 0 2rem' }}>
+                  <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                    <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#f59e0b', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800', boxShadow: '0 4px 10px rgba(245,158,11,0.4)' }}>
+                      <AlertTriangle size={14} />
+                    </div>
+                    <span style={{ fontSize: '0.75rem', color: '#475569', fontWeight: '600' }}>
+                      Maksimal me'yor: {activeVehicle.maxCapacityKg?.toLocaleString()} kg
+                    </span>
+                  </div>
+
+                  {/* Dual Truck Wheels SVG */}
+                  <div style={{ display: 'flex', gap: '0.6rem' }}>
+                    {[1, 2].map(w => (
+                      <div key={w} style={{ width: '46px', height: '46px', borderRadius: '50%', background: '#1e293b', border: '5px solid #0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 12px rgba(0,0,0,0.25)' }}>
+                        <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: '#cbd5e1', border: '2px solid #64748b' }} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Selected Cargo Slot Inspector */}
+              {selectedCargoSlot ? (
+                <div style={{ marginTop: '1rem', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '14px', padding: '0.85rem 1.15rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                  <div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: '800', color: '#1d4ed8' }}>
+                      {selectedCargoSlot.trackingNumber} &bull; {selectedCargoSlot.originCity} ➔ {selectedCargoSlot.destinationCity}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#475569' }}>
+                      {selectedCargoSlot.senderName} → {selectedCargoSlot.receiverName} ({selectedCargoSlot.weightKg?.toLocaleString()} kg)
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button onClick={() => handleStatusChange(selectedCargoSlot._id, 'Yetkazildi')} className="btn btn-emerald" style={{ padding: '0.4rem 0.85rem', fontSize: '0.75rem' }}>
+                      <CheckCircle size={13} /> Yetkazildi
+                    </button>
+                    <button onClick={(e) => handleDeleteShipment(selectedCargoSlot._id, e)} className="btn btn-danger-soft" style={{ padding: '0.4rem 0.75rem', fontSize: '0.75rem' }}>
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ marginTop: '1rem', fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>💡 Ko'k katakchani bosib yuk ma'lumotini ko'ring, bo'sh katakcha (+) orqali yangi yuk orting.</span>
+                  <span className="tabular-nums" style={{ fontWeight: '700', color: '#0f172a' }}>
+                    Bo'sh joy: {(activeVehicle.maxCapacityKg - activeVehicle.currentWeightKg)?.toLocaleString()} kg
+                  </span>
+                </div>
+              )}
+            </Reveal>
           </div>
 
-          {/* Shipments Cards Grid */}
-          {loading ? (
-            <div style={{ textAlign: 'center', padding: '4rem 0', color: 'var(--text-muted)' }}>
-              <RefreshCw size={36} className="spin" style={{ marginBottom: '1rem', color: 'var(--accent-cyan)' }} />
-              <p>Yuklar ro'yxati yuklanmoqda...</p>
-            </div>
-          ) : shipments.length === 0 ? (
-            <div className="glass-box" style={{ textAlign: 'center', padding: '4rem 1.5rem', color: 'var(--text-muted)' }}>
-              <Package size={48} style={{ opacity: 0.3, marginBottom: '1rem' }} />
-              <h3 style={{ fontSize: '1.25rem', color: 'var(--text-main)', marginBottom: '0.5rem' }}>Yuk jo'natmalari topilmadi</h3>
-              <p style={{ maxWidth: '400px', margin: '0 auto 1.5rem auto' }}>
-                Qidiruv shartlarini o'zgartiring yoki yangi yuk qabul qiling.
-              </p>
-              <button onClick={() => setShowShipmentModal(true)} className="btn btn-cyan">
+          {/* BOTTOM TELEMETRY ROW (Route Map + Mechanical + Camera) */}
+          <div className="telemetry-bottom">
+            {/* 1. Route Map Card */}
+            <Reveal delay={200} className="lux-card" style={{ padding: '1.35rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <h4 style={{ fontSize: '1rem', fontWeight: '700' }}>Route map</h4>
+                  <span className="pill pill-emerald" style={{ fontSize: '0.7rem' }}>
+                    <span className="pill-dot live-pulse" style={{ background: '#10b981' }} /> In route
+                  </span>
+                </div>
+                <button onClick={() => setCurrentView('ai-routes')} className="icon-circle-btn" style={{ width: '32px', height: '32px' }}>
+                  <Maximize2 size={13} />
+                </button>
+              </div>
+
+              {/* Clean Stylized SVG Map */}
+              <div style={{ background: '#f1f5f9', borderRadius: '16px', height: '190px', position: 'relative', overflow: 'hidden', border: '1px solid var(--border-light)' }}>
+                <svg viewBox="0 0 360 180" style={{ width: '100%', height: '100%' }}>
+                  {/* Subtle city grid lines */}
+                  <path d="M0 40 H360 M0 90 H360 M0 140 H360 M60 0 V180 M140 0 V180 M220 0 V180 M300 0 V180" stroke="#e2e8f0" strokeWidth="1.5" />
+                  <path d="M30 20 Q 120 60 180 120 T 330 150" fill="none" stroke="#cbd5e1" strokeWidth="6" strokeLinecap="round" />
+                  {/* Animated Blue Route */}
+                  <path d="M55 35 L95 45 L110 95 L165 110 L175 145" fill="none" stroke="#2563eb" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" className="route-flow-line" />
+                  {/* Start & Current Truck Pin */}
+                  <circle cx="55" cy="35" r="7" fill="#2563eb" stroke="#fff" strokeWidth="2.5" />
+                  <circle cx="175" cy="145" r="9" fill="#10b981" stroke="#fff" strokeWidth="3" />
+                  {/* Waypoints */}
+                  <rect x="245" y="45" width="14" height="14" rx="4" fill="#fff" stroke="#2563eb" strokeWidth="2" />
+                  <rect x="295" y="105" width="14" height="14" rx="4" fill="#fff" stroke="#2563eb" strokeWidth="2" />
+                </svg>
+                <div style={{ position: 'absolute', bottom: '10px', left: '10px', background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(6px)', padding: '4px 10px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: '700', boxShadow: 'var(--shadow-sm)' }}>
+                  📍 {activeVehicle.assignedRoute}
+                </div>
+              </div>
+            </Reveal>
+
+            {/* 2. Daily Active Time, Average Speed & Mechanical Condition */}
+            <Reveal delay={260} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div className="lux-card" style={{ padding: '1.15rem' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: '700', marginBottom: '0.2rem' }}>Daily active time</div>
+                  <div className="tabular-nums" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.65rem' }}>8h 40min / 10h max</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.65rem' }}>
+                    <div style={{ flex: 1, height: '10px', background: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden' }}>
+                      <div style={{ width: '80%', height: '100%', background: '#2563eb', borderRadius: '9999px' }} />
+                    </div>
+                    <strong className="tabular-nums" style={{ fontSize: '0.85rem' }}>80%</strong>
+                  </div>
+                  <span className="pill pill-emerald" style={{ fontSize: '0.68rem' }}>
+                    <span className="pill-dot" style={{ background: '#10b981' }} /> Normal day
+                  </span>
+                </div>
+
+                <div className="lux-card" style={{ padding: '1.15rem' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: '700', marginBottom: '0.2rem' }}>Average speed</div>
+                  <div className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: '700', color: '#0f172a', marginBottom: '0.65rem' }}>60-80 km/h</div>
+                  <div style={{ display: 'flex', gap: '4px', marginBottom: '0.65rem', alignItems: 'center' }}>
+                    <div style={{ height: '12px', flex: 1, borderRadius: '4px', background: '#fecaca' }} />
+                    <div style={{ height: '16px', flex: 1, borderRadius: '4px', background: '#10b981', border: '2px solid #fff', boxShadow: '0 2px 6px rgba(16,185,129,0.4)' }} />
+                    <div style={{ height: '12px', flex: 1, borderRadius: '4px', background: '#fef3c7' }} />
+                    <div style={{ height: '12px', flex: 1, borderRadius: '4px', background: '#e2e8f0' }} />
+                  </div>
+                  <span className="pill pill-emerald" style={{ fontSize: '0.68rem' }}>
+                    <span className="pill-dot" style={{ background: '#10b981' }} /> Optimal
+                  </span>
+                </div>
+              </div>
+
+              {/* Mechanical Condition */}
+              <div className="lux-card" style={{ padding: '1.15rem', flex: 1 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                  <span style={{ fontSize: '0.88rem', fontWeight: '700' }}>Mechanical condition</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <strong className="tabular-nums" style={{ fontSize: '1.1rem' }}>91%</strong>
+                    <span className="pill pill-emerald" style={{ fontSize: '0.68rem' }}>Optimal</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem', textAlign: 'center' }}>
+                  {[
+                    { label: 'Engine', pct: 90 },
+                    { label: 'Brakes', pct: 90 },
+                    { label: 'Tires', pct: 80 },
+                    { label: 'Oil', pct: 89 },
+                    { label: 'Susp.', pct: 92 }
+                  ].map(m => (
+                    <div key={m.label}>
+                      <div className="tabular-nums" style={{ fontSize: '0.72rem', fontWeight: '700', marginBottom: '4px' }}>{m.pct}%</div>
+                      <div style={{ height: '42px', background: '#f1f5f9', borderRadius: '8px', display: 'flex', alignItems: 'flex-end', overflow: 'hidden' }}>
+                        <div className="bar-striped" style={{ width: '100%', height: `${m.pct}%` }} />
+                      </div>
+                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '4px' }}>{m.label}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Reveal>
+
+            {/* 3. Live Cargo Camera Card */}
+            <Reveal delay={320} className="lux-card" style={{ padding: '1.35rem', background: 'linear-gradient(160deg, #1e293b 0%, #0f172a 100%)', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative', overflow: 'hidden' }}>
+              <div>
+                <div style={{ fontSize: '1rem', fontWeight: '700' }}>Camera</div>
+                <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>TR-001 &bull; Interior Bay</div>
+              </div>
+
+              {/* Stylized Cargo Bay Camera Feed */}
+              <div style={{ margin: '1rem 0', height: '115px', borderRadius: '14px', background: 'linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%)', border: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                <Package size={42} color="#60a5fa" style={{ opacity: 0.7 }} />
+                <div style={{ position: 'absolute', top: '8px', right: '10px', fontSize: '0.65rem', color: '#94a3b8', fontFamily: 'monospace' }}>1080p HD</div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="pill" style={{ background: 'rgba(239,68,68,0.2)', color: '#fca5a5', fontSize: '0.72rem' }}>
+                  <span className="pill-dot live-pulse" style={{ background: '#ef4444' }} /> Live
+                </span>
+                <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>x1</span>
+              </div>
+            </Reveal>
+          </div>
+
+          {/* ================================================================= */}
+          {/* SCROLL SECTION: YUKLAR DISPETCHERLIK RO'YXATI (Staggered Reveal)   */}
+          {/* ================================================================= */}
+          <Reveal delay={100} style={{ marginTop: '2.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
+              <div>
+                <h2 style={{ fontSize: '1.45rem', fontWeight: '800', letterSpacing: '-0.02em' }}>
+                  Barcha Yuk Jo'natmalari ({shipments.length})
+                </h2>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  Qidiruv, filtrlash va statuslarni real vaqtda boshqarish
+                </p>
+              </div>
+              <button onClick={openAddShipmentForVehicle} className="btn btn-primary">
                 <Plus size={16} /> Yangi Yuk Qo'shish
               </button>
             </div>
-          ) : (
-            <div className="shipments-grid">
-              {shipments.map(item => {
-                const isDelivered = item.status === 'Yetkazildi';
-                const isInTransit = item.status === 'Yo\'lda';
 
-                return (
-                  <div
-                    key={item._id}
-                    className="glass-box"
-                    style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+            {/* Search & Status Filters */}
+            <div className="lux-card" style={{ padding: '1.15rem', marginBottom: '1.5rem' }}>
+              <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: '240px', position: 'relative' }}>
+                  <input
+                    type="text"
+                    placeholder="Tracking raqami (TRK-...), jo'natuvchi yoki shahar bo'yicha qidirish..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    style={{ paddingLeft: '2.5rem' }}
+                  />
+                  <Search size={17} color="#94a3b8" style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)' }} />
+                </div>
+                <button type="submit" className="btn btn-primary">Qidirish</button>
+              </form>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', overflowX: 'auto', paddingBottom: '0.2rem' }}>
+                {STATUSES.map(st => (
+                  <button
+                    key={st}
+                    onClick={() => setSelectedStatus(st)}
+                    className={`btn ${selectedStatus === st ? 'btn-primary' : 'btn-white'}`}
+                    style={{ padding: '0.35rem 0.9rem', fontSize: '0.78rem' }}
                   >
-                    <div>
-                      {/* Tracking number & Status */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                        <span className="badge badge-cyan" style={{ fontSize: '0.75rem', letterSpacing: '0.05em' }}>
-                          {item.trackingNumber}
-                        </span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <span className={`badge ${
-                            isDelivered ? 'badge-emerald' : isInTransit ? 'badge-amber' : 'badge-cyan'
-                          }`}>
-                            {item.status}
+                    {st}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Shipments Grid */}
+            {loading ? (
+              <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--text-muted)' }}>
+                <RefreshCw size={32} className="spin" color="#2563eb" />
+                <p style={{ marginTop: '0.5rem' }}>Yuklanmoqda...</p>
+              </div>
+            ) : shipments.length === 0 ? (
+              <div className="lux-card" style={{ textAlign: 'center', padding: '3.5rem 1.5rem', color: 'var(--text-muted)' }}>
+                <Package size={44} style={{ opacity: 0.3, marginBottom: '0.75rem' }} />
+                <h3 style={{ color: '#0f172a', marginBottom: '0.35rem' }}>Yuk jo'natmalari topilmadi</h3>
+                <p style={{ marginBottom: '1.25rem' }}>Qidiruvni o'zgartiring yoki yangi yuk qo'shing.</p>
+                <button onClick={openAddShipmentForVehicle} className="btn btn-primary">
+                  <Plus size={16} /> Yangi Yuk Qo'shish
+                </button>
+              </div>
+            ) : (
+              <div className="shipments-grid">
+                {shipments.map((item, idx) => {
+                  const isDelivered = item.status === 'Yetkazildi';
+                  const isInTransit = item.status === 'Yo\'lda';
+
+                  return (
+                    <Reveal key={item._id} delay={(idx % 3) * 80} className="lux-card" style={{ padding: '1.35rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                          <span className="pill pill-blue">{item.trackingNumber}</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <span className={`pill ${isDelivered ? 'pill-emerald' : isInTransit ? 'pill-amber' : 'pill-blue'}`}>
+                              {item.status}
+                            </span>
+                            <button onClick={(e) => handleDeleteShipment(item._id, e)} style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px' }}>
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="lux-subcard" style={{ padding: '0.75rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
+                          <strong style={{ fontSize: '0.92rem' }}>{item.originCity}</strong>
+                          <ArrowRight size={15} color="#2563eb" />
+                          <strong style={{ fontSize: '0.92rem' }}>{item.destinationCity}</strong>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.82rem', marginBottom: '0.85rem' }}>
+                          <div>
+                            <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.72rem' }}>Jo'natuvchi</span>
+                            <strong>{item.senderName}</strong>
+                          </div>
+                          <div>
+                            <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.72rem' }}>Qabul qiluvchi</span>
+                            <strong>{item.receiverName}</strong>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.75rem', borderTop: '1px solid var(--border-light)', marginBottom: '0.85rem' }}>
+                          <span className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-secondary)' }}>
+                            {item.weightKg?.toLocaleString()} kg &bull; {item.cargoType}
                           </span>
-                          <button
-                            onClick={(e) => handleDeleteShipment(item._id, e)}
-                            style={{ background: 'transparent', border: 'none', color: '#fb7185', cursor: 'pointer', padding: '2px' }}
-                            title="O'chirish"
-                          >
-                            <Trash2 size={15} />
+                          <span className="tabular-nums" style={{ fontSize: '1.05rem', fontWeight: '800', color: '#2563eb' }}>
+                            {item.price?.toLocaleString('uz-UZ')} so'm
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                          <button onClick={() => handleStatusChange(item._id, 'Yo\'lda')} className="btn btn-white" style={{ padding: '0.45rem', fontSize: '0.78rem' }}>
+                            Yo'lga Chiqdi
+                          </button>
+                          <button onClick={() => handleStatusChange(item._id, 'Yetkazildi')} className="btn btn-emerald" style={{ padding: '0.45rem', fontSize: '0.78rem' }}>
+                            <CheckCircle size={13} /> Yetkazildi
                           </button>
                         </div>
                       </div>
-
-                      {/* Route visualization */}
-                      <div style={{ background: 'rgba(0,0,0,0.3)', padding: '0.85rem 1rem', borderRadius: '12px', marginBottom: '1rem', border: '1px solid var(--border-color)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <MapPin size={16} color="#06b6d4" />
-                            <strong style={{ fontSize: '0.95rem' }}>{item.originCity}</strong>
-                          </div>
-                          <ArrowRight size={16} color="var(--text-muted)" />
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <MapPin size={16} color="#10b981" />
-                            <strong style={{ fontSize: '0.95rem' }}>{item.destinationCity}</strong>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Details */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.85rem', marginBottom: '0.75rem' }}>
-                        <div>
-                          <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Jo'natuvchi:</span>
-                          <strong>{item.senderName}</strong>
-                        </div>
-                        <div>
-                          <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Qabul qiluvchi:</span>
-                          <strong>{item.receiverName}</strong>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', marginBottom: '1rem', paddingBottom: '0.5rem', borderBottom: '1px solid var(--border-color)' }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#38bdf8' }}>
-                          <Weight size={15} /> {item.weightKg?.toLocaleString()} kg ({((item.weightKg || 0) / 1000).toFixed(1)}t)
-                        </span>
-                        <span className="badge badge-amber" style={{ fontSize: '0.7rem' }}>
-                          {item.cargoType}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Footer: Price & Status controls */}
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.85rem' }}>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Yetkazish narxi:</span>
-                        <span style={{ fontSize: '1.25rem', fontWeight: '800', color: '#22d3ee' }}>
-                          {item.price?.toLocaleString('uz-UZ')} so'm
-                        </span>
-                      </div>
-
-                      {/* Status toggle button */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-                        <button
-                          onClick={() => handleStatusChange(item._id, 'Yo\'lda')}
-                          className="btn btn-secondary"
-                          style={{ fontSize: '0.78rem', padding: '0.5rem' }}
-                        >
-                          Yo'lga Chiqdi
-                        </button>
-
-                        <button
-                          onClick={() => handleStatusChange(item._id, 'Yetkazildi')}
-                          className="btn btn-emerald"
-                          style={{ fontSize: '0.78rem', padding: '0.5rem' }}
-                        >
-                          <CheckCircle size={14} /> Yetkazildi
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                    </Reveal>
+                  );
+                })}
+              </div>
+            )}
+          </Reveal>
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* VIEW 2: TRANSPORT FLOTI & SIG'IM MONITORINGI (2-Bog'langan Model Sahifasi)*/}
-      {/* ========================================================================= */}
+      {/* ===================================================================== */}
+      {/* VIEW 2: TRANSPORT FLOTI & SIG'IM MONITORINGI                          */}
+      {/* ===================================================================== */}
       {currentView === 'fleet' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+          <Reveal delay={0} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
             <div>
-              <h2 style={{ fontSize: '1.4rem', fontWeight: '800' }}>Transport Floti va Sig'im Monitoringi</h2>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                Har bir transport vositasining me'yoriy yuk ko'tarish chegarasi va biriktirilgan yuklar nazorati.
+              <h2 style={{ fontSize: '1.5rem', fontWeight: '800' }}>Transport Floti va Sig'im Monitoringi</h2>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                Me'yoriy yuk ko'tarish chegarasi va biriktirilgan yuklar nazorati
               </p>
             </div>
-            <button onClick={() => setShowVehicleModal(true)} className="btn btn-emerald">
+            <button onClick={() => setShowVehicleModal(true)} className="btn btn-primary">
               <Plus size={16} /> Yangi Transport Qo'shish
             </button>
-          </div>
+          </Reveal>
 
           <div className="fleet-grid">
-            {vehicles.map(v => {
-              const capacityPercent = Math.min(100, Math.round(((v.currentWeightKg || 0) / (v.maxCapacityKg || 1)) * 100));
-              const isOverloadedOrFull = capacityPercent >= 100;
+            {vehicles.map((v, idx) => {
+              const pct = Math.min(100, Math.round(((v.currentWeightKg || 0) / (v.maxCapacityKg || 1)) * 100));
+              const isFull = pct >= 100;
 
               return (
-                <div key={v._id} className="glass-box" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <Reveal key={v._id} delay={idx * 80} className="lux-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                   <div>
-                    {/* Header */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-                      <span className="badge badge-cyan">{v.vehicleType}</span>
-                      <span className="badge badge-amber">{v.plateNumber}</span>
+                      <span className="pill pill-blue">{v.vehicleType}</span>
+                      <span className="pill pill-amber">{v.plateNumber}</span>
                     </div>
 
-                    <h3 style={{ fontSize: '1.15rem', fontWeight: '700', marginBottom: '0.35rem' }}>
-                      {v.driverName}
-                    </h3>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1rem' }}>
-                      <Phone size={14} color="#06b6d4" /> {v.phone}
-                    </div>
+                    <h3 style={{ fontSize: '1.15rem', fontWeight: '800', marginBottom: '0.25rem' }}>{v.driverName}</h3>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>{v.phone} &bull; {v.assignedRoute}</div>
 
-                    {/* Assigned route */}
-                    <div style={{ background: 'rgba(0,0,0,0.25)', padding: '0.65rem 0.85rem', borderRadius: '10px', marginBottom: '1.25rem', border: '1px solid var(--border-color)', fontSize: '0.85rem' }}>
-                      <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Marshrut:</span>
-                      <strong>{v.assignedRoute || 'Toshkent - Samarqand'}</strong>
-                    </div>
-
-                    {/* BIZNES QOIDA: Sig'im chegarasi (Overload prevention indicator) */}
-                    <div style={{ background: 'rgba(0,0,0,0.3)', padding: '0.85rem', borderRadius: '12px', border: '1px solid var(--border-color)', marginBottom: '1.25rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', marginBottom: '0.4rem' }}>
-                        <span style={{ color: 'var(--text-muted)' }}>Yuklangan sig'im:</span>
-                        <strong style={{ color: isOverloadedOrFull ? '#fb7185' : '#34d399' }}>
-                          {v.currentWeightKg?.toLocaleString()} / {v.maxCapacityKg?.toLocaleString()} kg ({capacityPercent}%)
+                    <div className="lux-subcard" style={{ padding: '0.9rem', marginBottom: '1.25rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '0.4rem' }}>
+                        <span style={{ color: 'var(--text-secondary)' }}>Yuklangan sig'im:</span>
+                        <strong className="tabular-nums" style={{ color: isFull ? '#ef4444' : '#059669' }}>
+                          {v.currentWeightKg?.toLocaleString()} / {v.maxCapacityKg?.toLocaleString()} kg ({pct}%)
                         </strong>
                       </div>
-
-                      {/* Progress bar */}
-                      <div style={{ width: '100%', height: '8px', background: 'rgba(255,255,255,0.08)', borderRadius: '9999px', overflow: 'hidden' }}>
-                        <div
-                          style={{
-                            width: `${capacityPercent}%`,
-                            height: '100%',
-                            background: isOverloadedOrFull
-                              ? 'linear-gradient(90deg, #ef4444, #dc2626)'
-                              : 'linear-gradient(90deg, #06b6d4, #10b981)',
-                            borderRadius: '9999px',
-                            transition: 'width 0.4s ease'
-                          }}
-                        />
+                      <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '9999px', overflow: 'hidden' }}>
+                        <div style={{ width: `${pct}%`, height: '100%', background: isFull ? '#ef4444' : '#2563eb', borderRadius: '9999px' }} />
                       </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', fontSize: '0.72rem' }}>
-                        {isOverloadedOrFull ? (
-                          <span style={{ color: '#fb7185', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-                            <AlertTriangle size={12} /> SIG'IM TO'LGAN (Ortish cheklangan)
-                          </span>
-                        ) : (
-                          <span style={{ color: '#34d399', fontWeight: '700' }}>
-                            Bo'sh joy: {(v.maxCapacityKg - v.currentWeightKg)?.toLocaleString()} kg
-                          </span>
-                        )}
-                        <span className="badge badge-cyan" style={{ fontSize: '0.65rem' }}>{v.status}</span>
-                      </div>
+                      {isFull && (
+                        <div style={{ color: '#dc2626', fontSize: '0.72rem', fontWeight: '700', marginTop: '0.4rem' }}>
+                          ⚠️ SIG'IM TO'LGAN (Ortiqcha yuk ortish taqiqlangan)
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Button: Biriktirilgan yuklarni ko'rish */}
-                  <button onClick={() => openVehicleShipments(v)} className="btn btn-secondary" style={{ width: '100%' }}>
-                    <Layers size={15} /> Biriktirilgan Yuklarni Ko'rish
-                  </button>
-                </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                    <button onClick={() => { setActiveVehicleId(v._id); setCurrentView('dispatch'); }} className="btn btn-primary" style={{ padding: '0.55rem', fontSize: '0.8rem' }}>
+                      Telemetry Ko'rish
+                    </button>
+                    <button onClick={() => openVehicleShipmentsModal(v)} className="btn btn-white" style={{ padding: '0.55rem', fontSize: '0.8rem' }}>
+                      <Layers size={14} /> Yuklar
+                    </button>
+                  </div>
+                </Reveal>
               );
             })}
           </div>
 
-          {/* Vehicle Shipments Modal (2-bog'langan model detallari) */}
-          {selectedVehicle && (
-            <div className="modal-overlay" onClick={() => setSelectedVehicle(null)}>
+          {selectedVehicleModal && (
+            <div className="modal-overlay" onClick={() => setSelectedVehicleModal(null)}>
               <div className="modal-content" onClick={(e) => e.stopPropagation()}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
                   <div>
-                    <h3 style={{ fontSize: '1.25rem', fontWeight: '800' }}>
-                      {selectedVehicle.driverName} ({selectedVehicle.plateNumber})
-                    </h3>
-                    <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-                      Ushbu transport vositasiga ortilgan barcha yuklar ro'yxati
-                    </p>
+                    <h3 style={{ fontSize: '1.2rem', fontWeight: '800' }}>{selectedVehicleModal.driverName} ({selectedVehicleModal.plateNumber})</h3>
+                    <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Biriktirilgan yuklar ro'yxati</p>
                   </div>
-                  <button onClick={() => setSelectedVehicle(null)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
-                    <X size={20} />
-                  </button>
+                  <button onClick={() => setSelectedVehicleModal(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
                 </div>
 
                 {vehicleShipments.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--text-muted)' }}>
-                    Ushbu transportga hozircha yuk biriktirilmagan.
-                  </div>
+                  <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Yuklar biriktirilmagan.</div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                     {vehicleShipments.map(s => (
-                      <div key={s._id} style={{ background: 'rgba(255,255,255,0.04)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div key={s._id} className="lux-subcard" style={{ padding: '0.9rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                            <span className="badge badge-cyan">{s.trackingNumber}</span>
-                            <span className="badge badge-emerald">{s.status}</span>
-                          </div>
-                          <div style={{ fontSize: '0.85rem', fontWeight: '600' }}>
-                            {s.originCity} ➔ {s.destinationCity}
-                          </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                            {s.senderName} ({s.cargoType})
-                          </div>
+                          <span className="pill pill-blue" style={{ marginBottom: '4px' }}>{s.trackingNumber}</span>
+                          <div style={{ fontWeight: '700', fontSize: '0.9rem' }}>{s.originCity} ➔ {s.destinationCity}</div>
                         </div>
-
-                        <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontSize: '0.95rem', fontWeight: '800', color: '#38bdf8' }}>
-                            {s.weightKg?.toLocaleString()} kg
-                          </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                            {s.price?.toLocaleString()} so'm
-                          </div>
-                        </div>
+                        <strong className="tabular-nums" style={{ color: '#2563eb' }}>{s.weightKg?.toLocaleString()} kg</strong>
                       </div>
                     ))}
                   </div>
@@ -742,169 +980,96 @@ export default function App() {
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* VIEW 3: AI MARSHRUT VA YOQILG'I OPTIMIZATORI (20 Ballik Innovatsion Bonus) */}
-      {/* ========================================================================= */}
+      {/* ===================================================================== */}
+      {/* VIEW 3: AI MARSHRUT OPTIMIZATORI                                      */}
+      {/* ===================================================================== */}
       {currentView === 'ai-routes' && (
-        <div style={{ maxWidth: '780px', margin: '0 auto' }}>
-          <div className="glass-box" style={{ padding: '2rem' }}>
+        <Reveal delay={0} style={{ maxWidth: '760px', margin: '0 auto' }}>
+          <div className="lux-card" style={{ padding: '2rem' }}>
             <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-              <div style={{ background: 'linear-gradient(135deg, #06b6d4, #3b82f6)', width: '56px', height: '56px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
-                <Sparkles size={28} color="#fff" />
+              <div style={{ width: '56px', height: '56px', borderRadius: '18px', background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto', boxShadow: '0 10px 25px -5px rgba(37, 99, 235, 0.45)' }}>
+                <Sparkles size={26} />
               </div>
-              <h2 style={{ fontSize: '1.6rem', fontWeight: '800' }}>
-                Sun'iy Intellekt Marshrut va Yoqilg'i Optimizatori
-              </h2>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-                O'zbekiston shaharlari bo'ylab eng tejamkor logistika marshruti, transport turi va yoqilg'i hisobi.
+              <h2 style={{ fontSize: '1.55rem', fontWeight: '800' }}>AI Marshrut va Yoqilg'i Optimizatori</h2>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                Eng tejamkor marshrut, optimal transport turi va dizel sarfini hisoblash
               </p>
             </div>
 
             <form onSubmit={handleAiOptimize} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                  Jo'nash Shahri
-                </label>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '600', marginBottom: '0.35rem' }}>Jo'nash shahri</label>
                 <select value={aiOrigin} onChange={(e) => setAiOrigin(e.target.value)}>
                   {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
-
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                  Yetkazish Shahri
-                </label>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '600', marginBottom: '0.35rem' }}>Yetkazish shahri</label>
                 <select value={aiDestination} onChange={(e) => setAiDestination(e.target.value)}>
                   {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
-
               <div style={{ gridColumn: 'span 2' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                  Yuk Og'irligi (kg)
-                </label>
-                <input
-                  type="number"
-                  min="10"
-                  value={aiWeight}
-                  onChange={(e) => setAiWeight(Number(e.target.value))}
-                  required
-                />
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '600', marginBottom: '0.35rem' }}>Yuk og'irligi (kg)</label>
+                <input type="number" min="10" value={aiWeight} onChange={(e) => setAiWeight(Number(e.target.value))} required />
               </div>
-
               <div style={{ gridColumn: 'span 2' }}>
-                <button type="submit" disabled={aiLoading} className="btn btn-cyan" style={{ width: '100%', padding: '0.85rem' }}>
-                  {aiLoading ? (
-                    <>
-                      <RefreshCw size={18} className="spin" /> Hisoblanmoqda...
-                    </>
-                  ) : (
-                    <>
-                      <Fuel size={18} /> Optimal Marshrutni Hisoblash
-                    </>
-                  )}
+                <button type="submit" disabled={aiLoading} className="btn btn-primary" style={{ width: '100%', padding: '0.85rem' }}>
+                  {aiLoading ? <><RefreshCw size={16} className="spin" /> Hisoblanmoqda...</> : <><Fuel size={16} /> Optimal Marshrutni Hisoblash</>}
                 </button>
               </div>
             </form>
 
-            {/* AI Result Card */}
             {aiResult && (
-              <div style={{ background: 'rgba(6, 182, 212, 0.08)', border: '1px solid rgba(6, 182, 212, 0.3)', borderRadius: '14px', padding: '1.5rem' }}>
-                <h4 style={{ fontSize: '1.1rem', fontWeight: '700', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#22d3ee' }}>
-                  <CheckCircle size={20} /> AI Tavsiya va Tahlil Natijasi:
+              <div className="lux-subcard" style={{ padding: '1.35rem', background: '#eff6ff', borderColor: '#bfdbfe' }}>
+                <h4 style={{ fontSize: '1rem', fontWeight: '800', color: '#1d4ed8', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <CheckCircle size={18} /> AI Tahlil Natijasi
                 </h4>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', fontSize: '0.9rem' }}>
-                  <div>
-                    <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Masofa:</span>
-                    <strong>{aiResult.distanceKm} km</strong>
-                  </div>
-                  <div>
-                    <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Tavsiya etilgan transport:</span>
-                    <strong style={{ color: '#38bdf8' }}>{aiResult.recommendedVehicle}</strong>
-                  </div>
-                  <div>
-                    <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Taxminiy Yoqilg'i:</span>
-                    <strong>{aiResult.fuelLiters} litr dizel</strong>
-                  </div>
-                  <div>
-                    <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Yetkazish vaqti:</span>
-                    <strong>{aiResult.estimatedHours}</strong>
-                  </div>
-                </div>
-
-                <div style={{ marginTop: '1rem', padding: '0.65rem 0.85rem', background: 'rgba(16, 185, 129, 0.15)', borderRadius: '8px', color: '#34d399', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <ShieldCheck size={16} /> {aiResult.co2Reduction}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '1rem', fontSize: '0.88rem' }}>
+                  <div><span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.75rem' }}>Masofa</span><strong>{aiResult.distanceKm} km</strong></div>
+                  <div><span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.75rem' }}>Tavsiya etilgan fura</span><strong style={{ color: '#2563eb' }}>{aiResult.recommendedVehicle}</strong></div>
+                  <div><span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.75rem' }}>Yoqilg'i sarfi</span><strong>{aiResult.fuelLiters} litr</strong></div>
+                  <div><span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.75rem' }}>Yetkazish vaqti</span><strong>{aiResult.estimatedHours}</strong></div>
                 </div>
               </div>
             )}
           </div>
-        </div>
+        </Reveal>
       )}
 
-      {/* ========================================================================= */}
-      {/* MODAL: YANGI YUK QABUL QILISH                                             */}
-      {/* ========================================================================= */}
+      {/* ===================================================================== */}
+      {/* MODAL: YANGI YUK QO'SHISH                                             */}
+      {/* ===================================================================== */}
       {showShipmentModal && (
         <div className="modal-overlay" onClick={() => setShowShipmentModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h3 style={{ fontSize: '1.3rem', fontWeight: '800' }}>Yangi Yuk Jo'natmasini Qabul Qilish</h3>
-              <button onClick={() => setShowShipmentModal(false)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: '800' }}>Yangi Yuk Jo'natmasini Qabul Qilish</h3>
+              <button onClick={() => setShowShipmentModal(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
             </div>
 
-            <form onSubmit={handleCreateShipment} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleCreateShipment} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                    Jo'natuvchi Nomi *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Masalan: Artel Logistics"
-                    value={shipmentForm.senderName}
-                    onChange={(e) => setShipmentForm({ ...shipmentForm, senderName: e.target.value })}
-                    required
-                  />
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Jo'natuvchi *</label>
+                  <input type="text" placeholder="Artel Logistics" value={shipmentForm.senderName} onChange={(e) => setShipmentForm({ ...shipmentForm, senderName: e.target.value })} required />
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                    Qabul Qiluvchi Nomi *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Masalan: Samarqand Savdo"
-                    value={shipmentForm.receiverName}
-                    onChange={(e) => setShipmentForm({ ...shipmentForm, receiverName: e.target.value })}
-                    required
-                  />
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Qabul qiluvchi *</label>
+                  <input type="text" placeholder="Samarqand Savdo" value={shipmentForm.receiverName} onChange={(e) => setShipmentForm({ ...shipmentForm, receiverName: e.target.value })} required />
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                    Jo'nash Shahri
-                  </label>
-                  <select
-                    value={shipmentForm.originCity}
-                    onChange={(e) => setShipmentForm({ ...shipmentForm, originCity: e.target.value })}
-                  >
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Jo'nash shahri</label>
+                  <select value={shipmentForm.originCity} onChange={(e) => setShipmentForm({ ...shipmentForm, originCity: e.target.value })}>
                     {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                    Yetkazish Shahri
-                  </label>
-                  <select
-                    value={shipmentForm.destinationCity}
-                    onChange={(e) => setShipmentForm({ ...shipmentForm, destinationCity: e.target.value })}
-                  >
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Yetkazish shahri</label>
+                  <select value={shipmentForm.destinationCity} onChange={(e) => setShipmentForm({ ...shipmentForm, destinationCity: e.target.value })}>
                     {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
@@ -912,178 +1077,95 @@ export default function App() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                    Yuk Og'irligi (kg) *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={shipmentForm.weightKg}
-                    onChange={(e) => setShipmentForm({ ...shipmentForm, weightKg: Number(e.target.value) })}
-                    required
-                  />
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Og'irligi (kg) *</label>
+                  <input type="number" min="1" value={shipmentForm.weightKg} onChange={(e) => setShipmentForm({ ...shipmentForm, weightKg: Number(e.target.value) })} required />
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                    Yuk Turi
-                  </label>
-                  <select
-                    value={shipmentForm.cargoType}
-                    onChange={(e) => setShipmentForm({ ...shipmentForm, cargoType: e.target.value })}
-                  >
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Yuk turi</label>
+                  <select value={shipmentForm.cargoType} onChange={(e) => setShipmentForm({ ...shipmentForm, cargoType: e.target.value })}>
                     {CARGO_TYPES.filter(t => t !== 'Hammasi').map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
               </div>
 
-              {/* BIZNES QOIDA: Transport vositasini biriktirish */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                  Transport Flotiga Biriktirish (Sig'im chegarasi tekshiriladi) *
-                </label>
-                <select
-                  value={shipmentForm.vehicleId}
-                  onChange={(e) => setShipmentForm({ ...shipmentForm, vehicleId: e.target.value })}
-                >
-                  <option value="">Transport biriktirilmasin (Faqat omborga qabul)</option>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Transport Flotiga Biriktirish (Sig'im tekshiruvi)</label>
+                <select value={shipmentForm.vehicleId} onChange={(e) => setShipmentForm({ ...shipmentForm, vehicleId: e.target.value })}>
+                  <option value="">Transport biriktirilmasin</option>
                   {vehicles.map(v => (
                     <option key={v._id} value={v._id}>
-                      {v.plateNumber} ({v.vehicleType}) - {v.driverName} | Bo'sh joy: {(v.maxCapacityKg - v.currentWeightKg)?.toLocaleString()} kg
+                      {v.plateNumber} ({v.vehicleType}) — Bo'sh: {(v.maxCapacityKg - v.currentWeightKg)?.toLocaleString()} kg
                     </option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                  Yetkazib Berish Narxi (so'm) *
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  value={shipmentForm.price}
-                  onChange={(e) => setShipmentForm({ ...shipmentForm, price: Number(e.target.value) })}
-                  required
-                />
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Narxi (so'm) *</label>
+                <input type="number" min="0" value={shipmentForm.price} onChange={(e) => setShipmentForm({ ...shipmentForm, price: Number(e.target.value) })} required />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
-                <button type="button" onClick={() => setShowShipmentModal(false)} className="btn btn-secondary">
-                  Bekor qilish
-                </button>
-                <button type="submit" className="btn btn-cyan">
-                  Yukni Qabul Qilish
-                </button>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', marginTop: '0.5rem' }}>
+                <button type="button" onClick={() => setShowShipmentModal(false)} className="btn btn-white">Bekor qilish</button>
+                <button type="submit" className="btn btn-primary">Yukni Qabul Qilish</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* MODAL: YANGI TRANSPORT QO'SHISH                                           */}
-      {/* ========================================================================= */}
+      {/* ===================================================================== */}
+      {/* MODAL: YANGI TRANSPORT QO'SHISH                                       */}
+      {/* ===================================================================== */}
       {showVehicleModal && (
         <div className="modal-overlay" onClick={() => setShowVehicleModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h3 style={{ fontSize: '1.3rem', fontWeight: '800' }}>Flotga Yangi Transport Qo'shish</h3>
-              <button onClick={() => setShowVehicleModal(false)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: '800' }}>Flotga Yangi Transport Qo'shish</h3>
+              <button onClick={() => setShowVehicleModal(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
             </div>
 
-            <form onSubmit={handleCreateVehicle} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleCreateVehicle} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                  Haydovchi Ismi *
-                </label>
-                <input
-                  type="text"
-                  placeholder="Masalan: Sardor Aliyev"
-                  value={vehicleForm.driverName}
-                  onChange={(e) => setVehicleForm({ ...vehicleForm, driverName: e.target.value })}
-                  required
-                />
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Haydovchi Ismi *</label>
+                <input type="text" placeholder="Luis Davidson / Sardor Aliyev" value={vehicleForm.driverName} onChange={(e) => setVehicleForm({ ...vehicleForm, driverName: e.target.value })} required />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                    Telefon Raqami *
-                  </label>
-                  <input
-                    type="text"
-                    value={vehicleForm.phone}
-                    onChange={(e) => setVehicleForm({ ...vehicleForm, phone: e.target.value })}
-                    required
-                  />
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Telefon *</label>
+                  <input type="text" value={vehicleForm.phone} onChange={(e) => setVehicleForm({ ...vehicleForm, phone: e.target.value })} required />
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                    Davlat Raqami (Plate) *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Masalan: 01 888 ZZZ"
-                    value={vehicleForm.plateNumber}
-                    onChange={(e) => setVehicleForm({ ...vehicleForm, plateNumber: e.target.value })}
-                    required
-                  />
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Davlat Raqami *</label>
+                  <input type="text" placeholder="01 888 ZZZ" value={vehicleForm.plateNumber} onChange={(e) => setVehicleForm({ ...vehicleForm, plateNumber: e.target.value })} required />
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                    Transport Turi
-                  </label>
-                  <select
-                    value={vehicleForm.vehicleType}
-                    onChange={(e) => setVehicleForm({ ...vehicleForm, vehicleType: e.target.value })}
-                  >
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Transport Turi</label>
+                  <select value={vehicleForm.vehicleType} onChange={(e) => setVehicleForm({ ...vehicleForm, vehicleType: e.target.value })}>
                     <option value="Fura (20 tonna)">Fura (20 tonna)</option>
                     <option value="Isuzu (5 tonna)">Isuzu (5 tonna)</option>
                     <option value="Gazel (1.5 tonna)">Gazel (1.5 tonna)</option>
                     <option value="Kuryerlik Furgoni (800 kg)">Kuryerlik Furgoni (800 kg)</option>
                   </select>
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                    Maksimal Sig'im (kg) *
-                  </label>
-                  <input
-                    type="number"
-                    min="100"
-                    value={vehicleForm.maxCapacityKg}
-                    onChange={(e) => setVehicleForm({ ...vehicleForm, maxCapacityKg: Number(e.target.value) })}
-                    required
-                  />
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Maksimal Sig'im (kg) *</label>
+                  <input type="number" min="100" value={vehicleForm.maxCapacityKg} onChange={(e) => setVehicleForm({ ...vehicleForm, maxCapacityKg: Number(e.target.value) })} required />
                 </div>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                  Asosiy Marshrut
-                </label>
-                <input
-                  type="text"
-                  placeholder="Masalan: Toshkent - Samarqand - Buxoro"
-                  value={vehicleForm.assignedRoute}
-                  onChange={(e) => setVehicleForm({ ...vehicleForm, assignedRoute: e.target.value })}
-                />
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', marginBottom: '0.3rem' }}>Marshrut</label>
+                <input type="text" value={vehicleForm.assignedRoute} onChange={(e) => setVehicleForm({ ...vehicleForm, assignedRoute: e.target.value })} />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
-                <button type="button" onClick={() => setShowVehicleModal(false)} className="btn btn-secondary">
-                  Bekor qilish
-                </button>
-                <button type="submit" className="btn btn-emerald">
-                  Transportni Qo'shish
-                </button>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', marginTop: '0.5rem' }}>
+                <button type="button" onClick={() => setShowVehicleModal(false)} className="btn btn-white">Bekor qilish</button>
+                <button type="submit" className="btn btn-primary">Transportni Qo'shish</button>
               </div>
             </form>
           </div>
