@@ -41,6 +41,19 @@ import {
 const CITIES = ['Toshkent', 'Samarqand', 'Buxoro', 'Farg\'ona', 'Andijon', 'Namangan', 'Navoiy', 'Qarshi', 'Urganch', 'Nukus'];
 const STATUSES = ['Hammasi', 'Qabul qilindi', 'Yuklanmoqda', 'Yo\'lda', 'Yetkazildi', 'Bekor qilindi'];
 const CARGO_TYPES = ['Hammasi', 'Standart Yuk', 'Tez buziluvchi (Sovutgichli)', 'Xavfli / Kimyoviy', 'Hujjatlar / Posilka'];
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '404453249513-m92q8jk1smlqs5mvge4r1lrl31csnits.apps.googleusercontent.com';
+
+function decodeJwtPayload(token) {
+  const base64Url = token.split('.')[1];
+  const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+  const jsonPayload = decodeURIComponent(
+    atob(base64)
+      .split('')
+      .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+      .join('')
+  );
+  return JSON.parse(jsonPayload);
+}
 
 // Luxury Scroll Reveal Component (skroll kechikishli animatsiya)
 function Reveal({ children, delay = 0, className = '', style = {} }) {
@@ -79,12 +92,15 @@ function Reveal({ children, delay = 0, className = '', style = {} }) {
 export default function App() {
   const [currentView, setCurrentView] = useState('dispatch');
 
-  // Google OAuth Profile State
-  const [userProfile, setUserProfile] = useState({
-    isSignedIn: true,
-    name: 'Ne\'matulloh Mansurov',
-    email: 'nmatullohmansurov@gmail.com',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces'
+  // Real Google OAuth Profile State
+  const googleBtnRef = useRef(null);
+  const [userProfile, setUserProfile] = useState(() => {
+    try {
+      const saved = localStorage.getItem('logiflow_google_user');
+      return saved ? JSON.parse(saved) : { isSignedIn: false };
+    } catch {
+      return { isSignedIn: false };
+    }
   });
 
   // Data
@@ -172,19 +188,61 @@ export default function App() {
     loadData();
   }, [selectedStatus]);
 
+  // Initialize Real Google Identity Services OAuth
+  useEffect(() => {
+    if (userProfile.isSignedIn) return;
+
+    const initGoogle = () => {
+      if (!window.google?.accounts?.id || !googleBtnRef.current) return false;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => {
+          try {
+            const payload = decodeJwtPayload(response.credential);
+            const user = {
+              isSignedIn: true,
+              name: payload.name,
+              email: payload.email,
+              avatar: payload.picture
+            };
+            localStorage.setItem('logiflow_google_user', JSON.stringify(user));
+            setUserProfile(user);
+            setSuccessMessage(`Xush kelibsiz, ${payload.name}! Google orqali muvaffaqiyatli kirdingiz.`);
+          } catch (err) {
+            setErrorMessage('Google autentifikatsiya ma\'lumotini o\'qishda xatolik: ' + err.message);
+          }
+        }
+      });
+
+      googleBtnRef.current.innerHTML = '';
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'medium',
+        shape: 'pill',
+        text: 'signin_with',
+        locale: 'en'
+      });
+      return true;
+    };
+
+    if (!initGoogle()) {
+      const timer = setInterval(() => {
+        if (initGoogle()) clearInterval(timer);
+      }, 300);
+      return () => clearInterval(timer);
+    }
+  }, [userProfile.isSignedIn]);
+
   const handleSearch = (e) => {
     e.preventDefault();
     loadData();
   };
 
-  const toggleGoogleAuth = () => {
-    if (userProfile.isSignedIn) {
-      setUserProfile(prev => ({ ...prev, isSignedIn: false }));
-      setSuccessMessage('Tizimdan chiqildi.');
-    } else {
-      setUserProfile(prev => ({ ...prev, isSignedIn: true }));
-      setSuccessMessage('Google hisobi orqali muvaffaqiyatli kirildi!');
-    }
+  const handleGoogleSignOut = () => {
+    window.google?.accounts?.id?.disableAutoSelect();
+    localStorage.removeItem('logiflow_google_user');
+    setUserProfile({ isSignedIn: false });
+    setSuccessMessage('Google hisobidan chiqildi.');
   };
 
   const handleCreateShipment = async (e) => {
@@ -367,22 +425,17 @@ export default function App() {
 
           {userProfile.isSignedIn ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#ffffff', padding: '4px 12px 4px 5px', borderRadius: '9999px', border: '1px solid var(--border-light)', boxShadow: 'var(--shadow-sm)' }}>
-              <img src={userProfile.avatar} alt="Google Profile" style={{ width: '30px', height: '30px', borderRadius: '50%', objectFit: 'cover' }} />
-              <span style={{ fontSize: '0.8rem', fontWeight: '600', color: '#0f172a' }}>{userProfile.name}</span>
-              <button onClick={toggleGoogleAuth} style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex' }} title="Chiqish">
+              <img src={userProfile.avatar} alt={userProfile.name} referrerPolicy="no-referrer" style={{ width: '30px', height: '30px', borderRadius: '50%', objectFit: 'cover' }} />
+              <div style={{ lineHeight: 1.15 }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: '700', color: '#0f172a' }}>{userProfile.name}</div>
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{userProfile.email}</div>
+              </div>
+              <button onClick={handleGoogleSignOut} style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex', marginLeft: '2px' }} title="Chiqish">
                 <LogOut size={14} />
               </button>
             </div>
           ) : (
-            <button onClick={toggleGoogleAuth} className="btn btn-white">
-              <svg width="15" height="15" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.87c2.26-2.09 3.67-5.17 3.67-9.15z"/>
-                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.87-3.05c-1.08.72-2.45 1.16-4.06 1.16-3.13 0-5.78-2.11-6.73-4.96H1.27v3.15C3.25 21.31 7.31 24 12 24z"/>
-                <path fill="#FBBC05" d="M5.27 14.24c-.25-.72-.38-1.49-.38-2.24s.13-1.52.38-2.24V6.61H1.27C.46 8.23 0 10.06 0 12s.46 3.77 1.27 5.39l4-3.15z"/>
-                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.25 2.69 1.27 6.61l4 3.15c.95-2.85 3.6-4.96 6.73-4.96z"/>
-              </svg>
-              Google kirish
-            </button>
+            <div ref={googleBtnRef} style={{ minHeight: '36px', display: 'flex', alignItems: 'center' }} />
           )}
         </div>
       </header>
