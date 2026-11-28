@@ -408,4 +408,7 @@ input:focus, textarea:focus, select:focus {
   .modal-content {
     padding: 1.25rem;
   }
+  .truck-cab-3d {
+    display: none !important;
+  }
 }

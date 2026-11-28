@@ -41,6 +41,8 @@ import {
   loginUser,
   googleLoginApi
 } from './services/api';
+import LiveRouteMap from './components/LiveRouteMap';
+import Truck3DVisualizer from './components/Truck3DVisualizer';
 
 const CITIES = ['Toshkent', 'Samarqand', 'Buxoro', 'Farg\'ona', 'Andijon', 'Namangan', 'Navoiy', 'Qarshi', 'Urganch', 'Nukus'];
 const STATUSES = ['Hammasi', 'Qabul qilindi', 'Yuklanmoqda', 'Yo\'lda', 'Yetkazildi', 'Bekor qilindi'];
@@ -155,6 +157,7 @@ export default function App() {
   const [editingShipment, setEditingShipment] = useState(null);
   const [showVehicleModal, setShowVehicleModal] = useState(false);
   const [showAlertsModal, setShowAlertsModal] = useState(false);
+  const [showFullMapModal, setShowFullMapModal] = useState(false);
   const [waybillShipment, setWaybillShipment] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authTab, setAuthTab] = useState('login');
@@ -772,8 +775,8 @@ export default function App() {
 
               {/* Bottom Map & Alerts Pills */}
               <div style={{ display: 'flex', gap: '0.65rem' }}>
-                <button onClick={() => setCurrentView('ai-routes')} className="btn btn-white" style={{ flex: 1, padding: '0.55rem' }}>
-                  <MapIcon size={15} /> Map
+                <button onClick={() => setShowFullMapModal(true)} className="btn btn-white" style={{ flex: 1, padding: '0.55rem' }}>
+                  <MapIcon size={15} /> Live Map
                 </button>
                 <button onClick={() => setShowAlertsModal(true)} className="btn btn-white" style={{ flex: 1, padding: '0.55rem' }}>
                   <Bell size={15} /> Alerts
@@ -784,9 +787,9 @@ export default function App() {
               </div>
             </Reveal>
 
-            {/* RIGHT HERO: INTERACTIVE TRUCK TRAILER CARGO BAY */}
+            {/* RIGHT HERO: 3D SEMI-TRUCK & INTERACTIVE CARGO BAY */}
             <Reveal delay={140} className="lux-card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
                 <div>
                   <span className="pill pill-blue" style={{ marginBottom: '0.35rem' }}>3D Cargo Bay Visualizer</span>
                   <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: '#0f172a' }}>
@@ -798,57 +801,14 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Truck Trailer Cutaway Container */}
-              <div style={{ background: '#e2e8f0', padding: '10px', borderRadius: '20px', border: '2px solid #cbd5e1', position: 'relative' }}>
-                <div style={{ background: '#f8fafc', borderRadius: '14px', padding: '1rem', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem', minHeight: '240px' }}>
-                  {trailerSlots.map((slot) => {
-                    const filled = Boolean(slot.shipment);
-                    const isSelected = filled && selectedCargoSlot?._id === slot.shipment._id;
-
-                    return (
-                      <div
-                        key={slot.code}
-                        onClick={() => filled ? setSelectedCargoSlot(slot.shipment) : openAddShipmentForVehicle()}
-                        className={`cargo-slot ${filled ? 'cargo-slot-filled' : 'cargo-slot-empty'} ${isSelected ? 'cargo-slot-selected' : ''}`}
-                        style={{ minHeight: '108px' }}
-                      >
-                        <div style={{ fontSize: '0.7rem', fontWeight: '700', opacity: filled ? 0.85 : 0.7 }}>
-                          {filled ? slot.shipment.trackingNumber : slot.code}
-                        </div>
-
-                        <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: filled ? 'rgba(255,255,255,0.2)' : '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0.25rem 0' }}>
-                          {filled ? <Eye size={16} color="#fff" /> : <Plus size={16} />}
-                        </div>
-
-                        <div className="tabular-nums" style={{ fontSize: '0.8rem', fontWeight: '700' }}>
-                          {filled ? `${slot.shipment.weightKg?.toLocaleString()} kg` : 'Bo\'sh o\'rin'}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Trailer Chassis & Wheels */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 2rem 0 2rem' }}>
-                  <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                    <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: usedCapacityPct >= 100 ? '#ef4444' : '#f59e0b', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800', boxShadow: '0 4px 10px rgba(245,158,11,0.4)' }}>
-                      <AlertTriangle size={14} />
-                    </div>
-                    <span style={{ fontSize: '0.75rem', color: '#475569', fontWeight: '600' }}>
-                      Maksimal me'yor: {activeVehicle.maxCapacityKg?.toLocaleString()} kg
-                    </span>
-                  </div>
-
-                  {/* Dual Truck Wheels */}
-                  <div style={{ display: 'flex', gap: '0.6rem' }}>
-                    {[1, 2].map(w => (
-                      <div key={w} style={{ width: '46px', height: '46px', borderRadius: '50%', background: '#1e293b', border: '5px solid #0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 12px rgba(0,0,0,0.25)' }}>
-                        <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: '#cbd5e1', border: '2px solid #64748b' }} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <Truck3DVisualizer
+                activeVehicle={activeVehicle}
+                shipments={activeVehicleShipments}
+                selectedCargoSlot={selectedCargoSlot}
+                onSelectSlot={setSelectedCargoSlot}
+                onAddCargo={openAddShipmentForVehicle}
+                usedCapacityPct={usedCapacityPct}
+              />
 
               {/* Selected Cargo Slot Inspector */}
               {selectedCargoSlot ? (
@@ -892,30 +852,23 @@ export default function App() {
             <Reveal delay={200} className="lux-card" style={{ padding: '1.35rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <h4 style={{ fontSize: '1rem', fontWeight: '700' }}>Route map</h4>
+                  <h4 style={{ fontSize: '1rem', fontWeight: '700' }}>Live Route map</h4>
                   <span className="pill pill-emerald" style={{ fontSize: '0.7rem' }}>
                     <span className="pill-dot live-pulse" style={{ background: '#10b981' }} /> In route
                   </span>
                 </div>
-                <button onClick={() => setCurrentView('ai-routes')} className="icon-circle-btn" style={{ width: '32px', height: '32px' }}>
+                <button onClick={() => setShowFullMapModal(true)} className="icon-circle-btn" style={{ width: '32px', height: '32px' }} title="Kattalashtirish">
                   <Maximize2 size={13} />
                 </button>
               </div>
 
-              <div style={{ background: '#f1f5f9', borderRadius: '16px', height: '190px', position: 'relative', overflow: 'hidden', border: '1px solid var(--border-light)' }}>
-                <svg viewBox="0 0 360 180" style={{ width: '100%', height: '100%' }}>
-                  <path d="M0 40 H360 M0 90 H360 M0 140 H360 M60 0 V180 M140 0 V180 M220 0 V180 M300 0 V180" stroke="#e2e8f0" strokeWidth="1.5" />
-                  <path d="M30 20 Q 120 60 180 120 T 330 150" fill="none" stroke="#cbd5e1" strokeWidth="6" strokeLinecap="round" />
-                  <path d="M55 35 L95 45 L110 95 L165 110 L175 145" fill="none" stroke="#2563eb" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" className="route-flow-line" />
-                  <circle cx="55" cy="35" r="7" fill="#2563eb" stroke="#fff" strokeWidth="2.5" />
-                  <circle cx="175" cy="145" r="9" fill="#10b981" stroke="#fff" strokeWidth="3" />
-                  <rect x="245" y="45" width="14" height="14" rx="4" fill="#fff" stroke="#2563eb" strokeWidth="2" />
-                  <rect x="295" y="105" width="14" height="14" rx="4" fill="#fff" stroke="#2563eb" strokeWidth="2" />
-                </svg>
-                <div style={{ position: 'absolute', bottom: '10px', left: '10px', background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(6px)', padding: '4px 10px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: '700', boxShadow: 'var(--shadow-sm)' }}>
-                  📍 {activeVehicle.assignedRoute}
-                </div>
-              </div>
+              <LiveRouteMap
+                routeString={activeVehicle.assignedRoute}
+                plateNumber={activeVehicle.plateNumber}
+                driverName={activeVehicle.driverName}
+                height="195px"
+                interactive={false}
+              />
             </Reveal>
 
             <Reveal delay={260} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -1515,6 +1468,38 @@ export default function App() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
               <button onClick={() => window.print()} className="btn btn-primary"><Printer size={15} /> Chop Etish (Print)</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* MODAL: KENGAYTIRILGAN JONLI GPS XARITA                                */}
+      {/* ===================================================================== */}
+      {showFullMapModal && (
+        <div className="modal-overlay" onClick={() => setShowFullMapModal(false)}>
+          <div className="modal-content" style={{ maxWidth: '880px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <h3 style={{ fontSize: '1.25rem', fontWeight: '800' }}>Jonli GPS Monitoring: {activeVehicle.plateNumber}</h3>
+                  <span className="pill pill-emerald" style={{ fontSize: '0.7rem' }}>
+                    <span className="pill-dot live-pulse" style={{ background: '#10b981' }} /> Live Tracking
+                  </span>
+                </div>
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                  Haydovchi: {activeVehicle.driverName} &bull; Marshrut: {activeVehicle.assignedRoute}
+                </p>
+              </div>
+              <button onClick={() => setShowFullMapModal(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
+            </div>
+
+            <LiveRouteMap
+              routeString={activeVehicle.assignedRoute}
+              plateNumber={activeVehicle.plateNumber}
+              driverName={activeVehicle.driverName}
+              height="440px"
+              interactive={true}
+            />
           </div>
         </div>
       )}
