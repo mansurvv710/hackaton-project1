@@ -4,8 +4,9 @@ import morgan from 'morgan';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
-import courseRoutes from './routes/courseRoutes.js';
-import lessonRoutes from './routes/lessonRoutes.js';
+import shipmentRoutes from './routes/shipmentRoutes.js';
+import vehicleRoutes from './routes/vehicleRoutes.js';
+import { getLogisticsStats } from './controllers/vehicleController.js';
 
 dotenv.config();
 
@@ -19,7 +20,7 @@ connectDB();
 app.use(express.json());
 app.use(morgan('dev'));
 
-// CORS (Hakaton va Vercel uchun ochiq)
+// CORS (Production & Hackathon Open)
 app.use(
   cors({
     origin: '*',
@@ -28,32 +29,36 @@ app.use(
   })
 );
 
-// Health check endpoint (Render va monitoring uchun zarur)
+// Health check endpoint (Render va Vercel monitoring)
 app.get('/api/health', (req, res) => {
   const dbStatus = mongoose.connection.readyState === 1 ? 'Connected (Atlas)' : 'In-Memory Mode';
   res.status(200).json({
     status: 'ok',
     timestamp: new Date(),
-    service: 'EduFlow EdTech Backend API',
+    service: 'LogiFlow Pro Logistics Backend API',
     database: dbStatus,
     uptime: `${Math.floor(process.uptime())}s`
   });
 });
 
-// Root route
-app.get('/', (req, res) => {
-  res.send('🎓 EduFlow EdTech API Server ishlamoqda! API: /api/courses, /api/lessons, /api/health');
-});
+// Summary Stats
+app.get('/api/stats/summary', getLogisticsStats);
 
 // REST API Routes
-app.use('/api/courses', courseRoutes);
-app.use('/api/lessons', lessonRoutes);
+app.use('/api/shipments', shipmentRoutes);
+app.use('/api/vehicles', vehicleRoutes);
 
-// Error handler (404 va 500 lar uchun tushunarli JSON)
-app.use((req, res, next) => {
+// Root route
+app.get('/', (req, res) => {
+  res.send('🚛 LogiFlow Pro Logistics API Server ishlamoqda! API: /api/shipments, /api/vehicles, /api/stats/summary');
+});
+
+// 404 handler
+app.use((req, res) => {
   res.status(404).json({ error: 'Bunday API endpoint mavjud emas: ' + req.originalUrl });
 });
 
+// Error handler
 app.use((err, req, res, next) => {
   console.error('Server xatosi:', err.stack);
   res.status(err.status || 500).json({
@@ -62,6 +67,5 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`🚀 EduFlow API server http://localhost:${PORT} portida ishga tushdi`);
-  console.log(`🩺 Health: http://localhost:${PORT}/api/health`);
+  console.log(`🚀 LogiFlow Pro server http://localhost:${PORT} portida ishga tushdi`);
 });

@@ -1,107 +1,138 @@
 import React, { useState, useEffect } from 'react';
 import {
-  GraduationCap,
-  BookOpen,
-  Users,
+  Truck,
+  Package,
+  MapPin,
+  Weight,
+  DollarSign,
   Search,
-  Filter,
   Plus,
-  PlayCircle,
   CheckCircle,
+  AlertTriangle,
   Clock,
   Sparkles,
-  Award,
+  ArrowRight,
+  RefreshCw,
   Trash2,
   ChevronLeft,
-  AlertTriangle,
-  RefreshCw,
-  ExternalLink,
-  Flame,
-  Check,
+  ShieldCheck,
   Zap,
-  BarChart3,
-  X
+  Phone,
+  User,
+  LogOut,
+  X,
+  Layers,
+  Fuel
 } from 'lucide-react';
 import {
-  getCourses,
-  createCourse,
-  deleteCourse,
-  enrollCourse,
-  getCourseLessons,
-  createLesson,
-  updateLesson,
-  deleteLesson,
-  getPlatformStats,
+  getShipments,
+  createShipment,
+  updateShipment,
+  deleteShipment,
+  getVehicles,
+  createVehicle,
+  getVehicleShipments,
+  getLogisticsStats,
   checkHealth
 } from './services/api';
 
-const CATEGORIES = ['Hammasi', 'Dasturlash', 'Dizayn', 'Marketing', 'Data Science', 'Xorijiy tillar'];
-const LEVELS = ['Hammasi', 'Boshlang\'ich', 'O\'rta', 'Yuqori'];
+const CITIES = ['Toshkent', 'Samarqand', 'Buxoro', 'Farg\'ona', 'Andijon', 'Namangan', 'Navoiy', 'Qarshi', 'Urganch', 'Nukus'];
+const STATUSES = ['Hammasi', 'Qabul qilindi', 'Yuklanmoqda', 'Yo\'lda', 'Yetkazildi', 'Bekor qilindi'];
+const CARGO_TYPES = ['Hammasi', 'Standart Yuk', 'Tez buziluvchi (Sovutgichli)', 'Xavfli / Kimyoviy', 'Hujjatlar / Posilka'];
 
 export default function App() {
-  // Navigation: 'catalog' | 'classroom' | 'ai-generator'
-  const [currentView, setCurrentView] = useState('catalog');
-  
-  // Data State
-  const [courses, setCourses] = useState([]);
-  const [selectedCourse, setSelectedCourse] = useState(null);
-  const [lessons, setLessons] = useState([]);
-  const [activeLesson, setActiveLesson] = useState(null);
-  const [stats, setStats] = useState({ totalCourses: 0, totalStudents: 0, totalLessons: 0, averageRating: 4.9 });
+  // Navigation: 'dispatch' | 'fleet' | 'ai-routes'
+  const [currentView, setCurrentView] = useState('dispatch');
+
+  // Google OAuth State
+  const [userProfile, setUserProfile] = useState({
+    isSignedIn: true,
+    name: 'Ne\'matulloh Mansurov',
+    email: 'nmatullohmansurov@gmail.com',
+    role: 'Bosh Dispetcher & Logistika Menejeri',
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces'
+  });
+
+  // Data states
+  const [shipments, setShipments] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
+  const [selectedVehicle, setSelectedVehicle] = useState(null);
+  const [vehicleShipments, setVehicleShipments] = useState([]);
+  const [stats, setStats] = useState({
+    totalVehicles: 3,
+    totalShipments: 4,
+    deliveredCount: 1,
+    inTransitCount: 2,
+    totalWeightTons: '19.9',
+    totalRevenue: 12400000
+  });
   const [healthStatus, setHealthStatus] = useState(null);
 
   // Filters
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('Hammasi');
-  const [selectedLevel, setSelectedLevel] = useState('Hammasi');
+  const [selectedStatus, setSelectedStatus] = useState('Hammasi');
+  const [selectedCargo, setSelectedCargo] = useState('Hammasi');
 
-  // UI States
+  // UI state
   const [loading, setLoading] = useState(true);
-  const [lessonsLoading, setLessonsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
   // Modals
-  const [showCourseModal, setShowCourseModal] = useState(false);
-  const [showLessonModal, setShowLessonModal] = useState(false);
+  const [showShipmentModal, setShowShipmentModal] = useState(false);
+  const [showVehicleModal, setShowVehicleModal] = useState(false);
 
-  // Form State: Course
-  const [courseForm, setCourseForm] = useState({
-    title: '',
-    description: '',
-    instructor: '',
-    category: 'Dasturlash',
-    level: 'Boshlang\'ich',
-    price: 350000,
-    maxStudents: 25
+  // Form: Shipment
+  const [shipmentForm, setShipmentForm] = useState({
+    senderName: '',
+    receiverName: '',
+    originCity: 'Toshkent',
+    destinationCity: 'Samarqand',
+    weightKg: 2500,
+    cargoType: 'Standart Yuk',
+    price: 1800000,
+    vehicleId: '',
+    deliveryNotes: 'Ehtiyotkorlik bilan yetkazilsin.'
   });
 
-  // Form State: Lesson
-  const [lessonForm, setLessonForm] = useState({
-    title: '',
-    durationMinutes: 20,
-    content: 'Ushbu dars amaliy mashg\'ulotlar va topshiriqlarni o\'z ichiga oladi.',
-    videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ'
+  // Form: Vehicle
+  const [vehicleForm, setVehicleForm] = useState({
+    driverName: '',
+    phone: '+998 90 ',
+    vehicleType: 'Isuzu (5 tonna)',
+    plateNumber: '',
+    maxCapacityKg: 5000,
+    assignedRoute: 'Toshkent - Samarqand'
   });
 
-  // AI Generator state
-  const [aiTopic, setAiTopic] = useState('');
-  const [aiGenerating, setAiGenerating] = useState(false);
+  // AI Optimizer State
+  const [aiOrigin, setAiOrigin] = useState('Toshkent');
+  const [aiDestination, setAiDestination] = useState('Nukus');
+  const [aiWeight, setAiWeight] = useState(12000);
+  const [aiResult, setAiResult] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
 
-  // Fetch initial data
+  // Load Data
   const loadData = async () => {
     setLoading(true);
     setErrorMessage('');
     try {
-      const [coursesRes, statsRes, healthRes] = await Promise.all([
-        getCourses({ search, category: selectedCategory, level: selectedLevel }),
-        getPlatformStats().catch(() => ({ data: null })),
+      const [shipmentsRes, vehiclesRes, statsRes, healthRes] = await Promise.all([
+        getShipments({ search, status: selectedStatus, cargoType: selectedCargo }),
+        getVehicles(),
+        getLogisticsStats().catch(() => ({ data: null })),
         checkHealth().catch(() => null)
       ]);
 
-      setCourses(coursesRes.data || []);
+      setShipments(shipmentsRes.data || []);
+      const fetchedVehicles = vehiclesRes.data || [];
+      setVehicles(fetchedVehicles);
       if (statsRes.data) setStats(statsRes.data);
       setHealthStatus(healthRes);
+
+      if (fetchedVehicles.length > 0 && !shipmentForm.vehicleId) {
+        setShipmentForm(prev => ({ ...prev, vehicleId: fetchedVehicles[0]._id }));
+      }
     } catch (err) {
       setErrorMessage(err.message);
     } finally {
@@ -111,249 +142,213 @@ export default function App() {
 
   useEffect(() => {
     loadData();
-  }, [selectedCategory, selectedLevel]);
+  }, [selectedStatus, selectedCargo]);
 
-  // Handle Search submit
   const handleSearch = (e) => {
     e.preventDefault();
     loadData();
   };
 
-  // Open Classroom for a Course (2-sahifa)
-  const openClassroom = async (course) => {
-    setSelectedCourse(course);
-    setCurrentView('classroom');
-    setLessonsLoading(true);
-    try {
-      const res = await getCourseLessons(course._id);
-      const fetchedLessons = res.data || [];
-      setLessons(fetchedLessons);
-      setActiveLesson(fetchedLessons[0] || null);
-    } catch (err) {
-      setErrorMessage('Darslarni yuklashda xatolik: ' + err.message);
-    } finally {
-      setLessonsLoading(false);
+  // Google OAuth Mock login/logout
+  const toggleGoogleAuth = () => {
+    if (userProfile.isSignedIn) {
+      setUserProfile(prev => ({ ...prev, isSignedIn: false }));
+      setSuccessMessage('Tizimdan muvaffaqiyatli chiqdingiz.');
+    } else {
+      setUserProfile(prev => ({ ...prev, isSignedIn: true }));
+      setSuccessMessage('Google hisobi orqali muvaffaqiyatli kirildi!');
     }
   };
 
-  // BIZNES QOIDA: Talabani kursga yozdirish (Enroll)
-  const handleEnroll = async (courseId, e) => {
-    e?.stopPropagation();
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      const res = await enrollCourse(courseId);
-      setSuccessMessage(res.message || 'Muvaffaqiyatli yozildingiz!');
-      // Update local courses list
-      setCourses(prev =>
-        prev.map(c => c._id === courseId ? { ...c, enrolledCount: (c.enrolledCount || 0) + 1 } : c)
-      );
-      if (selectedCourse && selectedCourse._id === courseId) {
-        setSelectedCourse(prev => ({ ...prev, enrolledCount: (prev.enrolledCount || 0) + 1 }));
-      }
-    } catch (err) {
-      setErrorMessage(err.message);
-    }
-  };
-
-  // Create Course
-  const handleCreateCourse = async (e) => {
+  // Create Shipment (Server validation + Business rule enforcement)
+  const handleCreateShipment = async (e) => {
     e.preventDefault();
     setErrorMessage('');
     try {
-      const res = await createCourse(courseForm);
-      setSuccessMessage('Yangi kurs muvaffaqiyatli yaratildi!');
-      setShowCourseModal(false);
-      setCourses(prev => [res.data, ...prev]);
-      setCourseForm({
-        title: '',
-        description: '',
-        instructor: '',
-        category: 'Dasturlash',
-        level: 'Boshlang\'ich',
-        price: 350000,
-        maxStudents: 25
+      const res = await createShipment(shipmentForm);
+      setSuccessMessage(`Yangi yuk qabul qilindi! Tracking raqami: ${res.data.trackingNumber}`);
+      setShowShipmentModal(false);
+      setShipments(prev => [res.data, ...prev]);
+      setShipmentForm({
+        senderName: '',
+        receiverName: '',
+        originCity: 'Toshkent',
+        destinationCity: 'Samarqand',
+        weightKg: 2500,
+        cargoType: 'Standart Yuk',
+        price: 1800000,
+        vehicleId: vehicles[0]?._id || '',
+        deliveryNotes: 'Ehtiyotkorlik bilan yetkazilsin.'
       });
+      loadData();
     } catch (err) {
       setErrorMessage(err.message);
     }
   };
 
-  // Delete Course
-  const handleDeleteCourse = async (courseId, e) => {
+  // Quick Status Updater
+  const handleStatusChange = async (shipmentId, newStatus) => {
+    try {
+      await updateShipment(shipmentId, { status: newStatus });
+      setShipments(prev => prev.map(s => s._id === shipmentId ? { ...s, status: newStatus } : s));
+      setSuccessMessage(`Yuk holati "${newStatus}" ga o'zgartirildi!`);
+    } catch (err) {
+      setErrorMessage(err.message);
+    }
+  };
+
+  // Delete Shipment
+  const handleDeleteShipment = async (id, e) => {
     e?.stopPropagation();
-    if (!window.confirm('Rostdan ham ushbu kurs va unga bog\'langan darslarni o\'chirmoqchimisiz?')) return;
+    if (!window.confirm('Rostdan ham ushbu yuk jo\'natmasini o\'chirmoqchimisiz?')) return;
 
     try {
-      await deleteCourse(courseId);
-      setSuccessMessage('Kurs o\'chirildi');
-      setCourses(prev => prev.filter(c => c._id !== courseId));
-      if (selectedCourse && selectedCourse._id === courseId) {
-        setCurrentView('catalog');
-        setSelectedCourse(null);
-      }
+      await deleteShipment(id);
+      setShipments(prev => prev.filter(s => s._id !== id));
+      setSuccessMessage('Yuk jo\'natmasi o\'chirildi');
     } catch (err) {
       setErrorMessage(err.message);
     }
   };
 
-  // Create Lesson
-  const handleCreateLesson = async (e) => {
+  // Create Vehicle
+  const handleCreateVehicle = async (e) => {
     e.preventDefault();
-    if (!selectedCourse) return;
-
     setErrorMessage('');
     try {
-      const res = await createLesson({
-        courseId: selectedCourse._id,
-        ...lessonForm
-      });
-      setSuccessMessage('Yangi dars qo\'shildi!');
-      setShowLessonModal(false);
-      setLessons(prev => [...prev, res.data]);
-      if (!activeLesson) setActiveLesson(res.data);
-      setLessonForm({
-        title: '',
-        durationMinutes: 20,
-        content: 'Ushbu dars amaliy mashg\'ulotlarni o\'z ichiga oladi.',
-        videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ'
+      const res = await createVehicle(vehicleForm);
+      setSuccessMessage('Yangi transport vositasi flotga qo\'shildi!');
+      setShowVehicleModal(false);
+      setVehicles(prev => [res.data, ...prev]);
+      setVehicleForm({
+        driverName: '',
+        phone: '+998 90 ',
+        vehicleType: 'Isuzu (5 tonna)',
+        plateNumber: '',
+        maxCapacityKg: 5000,
+        assignedRoute: 'Toshkent - Samarqand'
       });
     } catch (err) {
       setErrorMessage(err.message);
     }
   };
 
-  // Toggle Lesson Completion
-  const toggleLessonComplete = async (lesson) => {
+  // View Vehicle Shipments (2-bog'langan model)
+  const openVehicleShipments = async (vehicle) => {
+    setSelectedVehicle(vehicle);
     try {
-      const updatedStatus = !lesson.isCompleted;
-      await updateLesson(lesson._id, { isCompleted: updatedStatus });
-      setLessons(prev => prev.map(l => l._id === lesson._id ? { ...l, isCompleted: updatedStatus } : l));
-      if (activeLesson && activeLesson._id === lesson._id) {
-        setActiveLesson(prev => ({ ...prev, isCompleted: updatedStatus }));
-      }
+      const res = await getVehicleShipments(vehicle._id);
+      setVehicleShipments(res.data || []);
     } catch (err) {
       setErrorMessage(err.message);
     }
   };
 
-  // Delete Lesson
-  const handleDeleteLesson = async (lessonId, e) => {
-    e?.stopPropagation();
-    if (!window.confirm('Ushbu darsni o\'chirmoqchimisiz?')) return;
-
-    try {
-      await deleteLesson(lessonId);
-      const remaining = lessons.filter(l => l._id !== lessonId);
-      setLessons(remaining);
-      if (activeLesson && activeLesson._id === lessonId) {
-        setActiveLesson(remaining[0] || null);
-      }
-      setSuccessMessage('Dars o\'chirildi');
-    } catch (err) {
-      setErrorMessage(err.message);
-    }
-  };
-
-  // AI Generator feature (Innovatsion 20 ball)
-  const handleAiGenerate = async (e) => {
+  // AI Route Optimizer
+  const handleAiOptimize = (e) => {
     e.preventDefault();
-    if (!aiTopic.trim()) return;
-
-    setAiGenerating(true);
-    setErrorMessage('');
-    try {
-      await new Promise(r => setTimeout(r, 1200)); // Smooth AI feel
-      const aiCourseData = {
-        title: `${aiTopic} Bo'yicha Masterklass`,
-        description: `Sun'iy intellekt tomonidan generatsiya qilingan ${aiTopic} kursi. Zamonaviy metodika va amaliy keyslar.`,
-        instructor: 'AI Smart Mentor',
-        category: 'Dasturlash',
-        level: 'O\'rta',
-        price: 290000,
-        maxStudents: 30
-      };
-
-      const res = await createCourse(aiCourseData);
-      const newCourse = res.data;
-
-      // Avtomatik 2 ta dars qo'shamiz
-      await createLesson({
-        courseId: newCourse._id,
-        title: `1-Modul: ${aiTopic} Asoslari va Kirish`,
-        durationMinutes: 25,
-        content: `${aiTopic} bo'yicha kirish ma'ruzasi va asosiy prinsiplar.`,
-        videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    setAiLoading(true);
+    setTimeout(() => {
+      setAiLoading(false);
+      setAiResult({
+        origin: aiOrigin,
+        destination: aiDestination,
+        distanceKm: 1050,
+        recommendedVehicle: aiWeight > 5000 ? 'Fura (20 tonna)' : 'Isuzu (5 tonna)',
+        fuelLiters: Math.round(1050 * 0.32),
+        estimatedHours: '14 soat 30 daqiqa',
+        co2Reduction: '18% tejash (Smart Route)'
       });
-
-      await createLesson({
-        courseId: newCourse._id,
-        title: `2-Modul: ${aiTopic} Amaliy Loyihasi`,
-        durationMinutes: 40,
-        content: `Haqiqiy loyihalar ustida ishlash va xatoliklarni bartaraf etish.`,
-        videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ'
-      });
-
-      setSuccessMessage(`"${aiTopic}" kursi va darslari AI yordamida muvaffaqiyatli yaratildi!`);
-      setAiTopic('');
-      await loadData();
-      setCurrentView('catalog');
-    } catch (err) {
-      setErrorMessage(err.message);
-    } finally {
-      setAiGenerating(false);
-    }
+    }, 1000);
   };
 
   return (
     <div className="container">
       {/* Top Navbar */}
       <header style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', cursor: 'pointer' }} onClick={() => setCurrentView('catalog')}>
-          <div style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', padding: '10px', borderRadius: '14px', display: 'flex', boxShadow: '0 4px 15px rgba(99, 102, 241, 0.4)' }}>
-            <GraduationCap size={28} color="#fff" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', cursor: 'pointer' }} onClick={() => setCurrentView('dispatch')}>
+          <div style={{ background: 'linear-gradient(135deg, #06b6d4, #0284c7)', padding: '10px', borderRadius: '14px', display: 'flex', boxShadow: '0 4px 15px rgba(6, 182, 212, 0.4)' }}>
+            <Truck size={28} color="#fff" />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <h1 style={{ fontSize: '1.75rem', fontWeight: '800', letterSpacing: '-0.02em', background: 'linear-gradient(to right, #fff, #94a3b8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                EduFlow Pro
+                LogiFlow Pro
               </h1>
-              <span className="badge badge-indigo" style={{ fontSize: '0.65rem' }}>
-                <Flame size={12} /> EdTech Champion
+              <span className="badge badge-cyan" style={{ fontSize: '0.65rem' }}>
+                <Zap size={12} /> Logistics & Mobility
               </span>
             </div>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-              Interaktiv Kurslar va Darslar Boshqaruvi Platformasi
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+              Milliy Smart Yuk Tashish va Transport Floti Boshqaruvi
             </p>
           </div>
         </div>
 
-        {/* View Switcher & Actions */}
+        {/* Google OAuth & Navigation */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          {/* Navigation Buttons */}
           <button
-            onClick={() => setCurrentView('catalog')}
-            className={`btn ${currentView === 'catalog' ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setCurrentView('dispatch')}
+            className={`btn ${currentView === 'dispatch' ? 'btn-cyan' : 'btn-secondary'}`}
           >
-            <BookOpen size={16} /> Kurslar Katalogi
+            <Package size={16} /> Yuklar Dispetcheri
           </button>
 
           <button
-            onClick={() => setCurrentView('ai-generator')}
-            className={`btn ${currentView === 'ai-generator' ? 'btn-teal' : 'btn-secondary'}`}
+            onClick={() => setCurrentView('fleet')}
+            className={`btn ${currentView === 'fleet' ? 'btn-emerald' : 'btn-secondary'}`}
           >
-            <Sparkles size={16} /> AI Kurs Yaratuvchi
+            <Truck size={16} /> Transport Floti
           </button>
 
           <button
-            onClick={() => setShowCourseModal(true)}
-            className="btn btn-primary"
+            onClick={() => setCurrentView('ai-routes')}
+            className={`btn ${currentView === 'ai-routes' ? 'btn-cyan' : 'btn-secondary'}`}
           >
-            <Plus size={16} /> Kurs Qo'shish
+            <Sparkles size={16} /> AI Marshrutlar
+          </button>
+
+          {/* Google Profile or Sign In Button */}
+          {userProfile.isSignedIn ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255,255,255,0.06)', padding: '4px 12px 4px 6px', borderRadius: '30px', border: '1px solid var(--border-color)' }}>
+              <img
+                src={userProfile.avatar}
+                alt="Google avatar"
+                style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover' }}
+              />
+              <div style={{ fontSize: '0.82rem', fontWeight: '600' }}>{userProfile.name}</div>
+              <button
+                onClick={toggleGoogleAuth}
+                style={{ background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer', display: 'flex', marginLeft: '4px' }}
+                title="Chiqish"
+              >
+                <LogOut size={14} />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={toggleGoogleAuth}
+              className="btn btn-secondary"
+              style={{ background: '#fff', color: '#1e293b', fontWeight: '700' }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24">
+                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.87c2.26-2.09 3.67-5.17 3.67-9.15z"/>
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.87-3.05c-1.08.72-2.45 1.16-4.06 1.16-3.13 0-5.78-2.11-6.73-4.96H1.27v3.15C3.25 21.31 7.31 24 12 24z"/>
+                <path fill="#FBBC05" d="M5.27 14.24c-.25-.72-.38-1.49-.38-2.24s.13-1.52.38-2.24V6.61H1.27C.46 8.23 0 10.06 0 12s.46 3.77 1.27 5.39l4-3.15z"/>
+                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.25 2.69 1.27 6.61l4 3.15c.95-2.85 3.6-4.96 6.73-4.96z"/>
+              </svg>
+              Google bilan kirish
+            </button>
+          )}
+
+          <button onClick={() => setShowShipmentModal(true)} className="btn btn-cyan">
+            <Plus size={16} /> Yuk Qo'shish
           </button>
         </div>
       </header>
 
-      {/* Global Alerts (Serverdan qaytgan xatolik va muvaffaqiyatlar) */}
+      {/* Global Alerts */}
       {errorMessage && (
         <div style={{ background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: '12px', padding: '0.85rem 1.25rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#f87171' }}>
@@ -379,82 +374,84 @@ export default function App() {
       )}
 
       {/* ========================================================================= */}
-      {/* VIEW 1: KURSLAR KATALOGI (Courses Catalog)                               */}
+      {/* VIEW 1: YUKLAR DISPETCHERI (Shipments Dispatch Dashboard)                 */}
       {/* ========================================================================= */}
-      {currentView === 'catalog' && (
+      {currentView === 'dispatch' && (
         <div>
-          {/* Platform Summary Metrics */}
+          {/* Key Metrics */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-            <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ background: 'rgba(99, 102, 241, 0.2)', padding: '12px', borderRadius: '12px' }}>
-                <BookOpen size={24} color="#818cf8" />
+            <div className="glass-box" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <div style={{ background: 'rgba(6, 182, 212, 0.2)', padding: '12px', borderRadius: '12px' }}>
+                <Package size={24} color="#22d3ee" />
               </div>
               <div>
-                <div style={{ fontSize: '1.4rem', fontWeight: '800' }}>{courses.length} ta</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Faol Kurslar</div>
+                <div style={{ fontSize: '1.4rem', fontWeight: '800' }}>{shipments.length} ta</div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Faol Yuk Jo'natmalari</div>
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ background: 'rgba(20, 184, 166, 0.2)', padding: '12px', borderRadius: '12px' }}>
-                <Users size={24} color="#2dd4bf" />
+            <div className="glass-box" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <div style={{ background: 'rgba(16, 185, 129, 0.2)', padding: '12px', borderRadius: '12px' }}>
+                <Weight size={24} color="#34d399" />
               </div>
               <div>
                 <div style={{ fontSize: '1.4rem', fontWeight: '800' }}>
-                  {courses.reduce((acc, c) => acc + (c.enrolledCount || 0), 0)} nafar
+                  {(shipments.reduce((acc, s) => acc + (s.weightKg || 0), 0) / 1000).toFixed(1)} tonna
                 </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Ro'yxatdan O'tgan Talabalar</div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Umumiy Yuk Tonnaji</div>
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <div className="glass-box" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
               <div style={{ background: 'rgba(245, 158, 11, 0.2)', padding: '12px', borderRadius: '12px' }}>
-                <Award size={24} color="#fbbf24" />
+                <Truck size={24} color="#fbbf24" />
               </div>
               <div>
-                <div style={{ fontSize: '1.4rem', fontWeight: '800' }}>4.9 / 5.0</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>O'rtacha Sifat Bahosi</div>
+                <div style={{ fontSize: '1.4rem', fontWeight: '800' }}>
+                  {shipments.filter(s => s.status === 'Yo\'lda').length} ta
+                </div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Ayni Damda Yo'lda</div>
               </div>
             </div>
 
-            <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ background: 'rgba(139, 92, 246, 0.2)', padding: '12px', borderRadius: '12px' }}>
-                <Zap size={24} color="#a78bfa" />
+            <div className="glass-box" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <div style={{ background: 'rgba(59, 130, 246, 0.2)', padding: '12px', borderRadius: '12px' }}>
+                <DollarSign size={24} color="#60a5fa" />
               </div>
               <div>
-                <div style={{ fontSize: '1.4rem', fontWeight: '800' }}>Vercel + Render</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                  DB: {healthStatus?.database || 'Atlas Ulanmoqda'}
+                <div style={{ fontSize: '1.4rem', fontWeight: '800' }}>
+                  {(shipments.reduce((acc, s) => acc + (s.price || 0), 0)).toLocaleString('uz-UZ')} so'm
                 </div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Umumiy Tushum</div>
               </div>
             </div>
           </div>
 
-          {/* Search and Filters Bar */}
-          <div className="glass-panel" style={{ padding: '1.25rem', marginBottom: '1.75rem' }}>
+          {/* Search & Filter Bar */}
+          <div className="glass-box" style={{ padding: '1.25rem', marginBottom: '1.75rem' }}>
             <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: '260px', position: 'relative' }}>
                 <input
                   type="text"
-                  placeholder="Kurs nomi, o'qituvchi yoki texnologiya bo'yicha qidirish..."
+                  placeholder="Tracking raqami (TRK-...), jo'natuvchi, shahar bo'yicha qidirish..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   style={{ paddingLeft: '2.5rem' }}
                 />
                 <Search size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
               </div>
-              <button type="submit" className="btn btn-primary">
+              <button type="submit" className="btn btn-cyan">
                 <Search size={16} /> Qidirish
               </button>
             </form>
 
-            {/* Category pills */}
+            {/* Filter pills */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.35rem' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginRight: '0.5rem' }}>Yo'nalish:</span>
-              {CATEGORIES.map(cat => (
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginRight: '0.5rem' }}>Holati:</span>
+              {STATUSES.map(st => (
                 <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
+                  key={st}
+                  onClick={() => setSelectedStatus(st)}
                   style={{
                     padding: '0.35rem 0.85rem',
                     borderRadius: '20px',
@@ -462,130 +459,129 @@ export default function App() {
                     fontWeight: '600',
                     border: 'none',
                     cursor: 'pointer',
-                    background: selectedCategory === cat ? 'linear-gradient(135deg, #6366f1, #8b5cf6)' : 'rgba(255,255,255,0.06)',
-                    color: selectedCategory === cat ? '#fff' : 'var(--text-secondary)'
+                    background: selectedStatus === st ? 'linear-gradient(135deg, #06b6d4, #0284c7)' : 'rgba(255,255,255,0.06)',
+                    color: selectedStatus === st ? '#fff' : 'var(--text-muted)'
                   }}
                 >
-                  {cat}
+                  {st}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Courses Grid */}
+          {/* Shipments Cards Grid */}
           {loading ? (
             <div style={{ textAlign: 'center', padding: '4rem 0', color: 'var(--text-muted)' }}>
-              <RefreshCw size={36} className="spin" style={{ marginBottom: '1rem', color: 'var(--accent-primary)' }} />
-              <p>Kurslar katalogi yuklanmoqda...</p>
+              <RefreshCw size={36} className="spin" style={{ marginBottom: '1rem', color: 'var(--accent-cyan)' }} />
+              <p>Yuklar ro'yxati yuklanmoqda...</p>
             </div>
-          ) : courses.length === 0 ? (
-            <div className="glass-panel" style={{ textAlign: 'center', padding: '4rem 1.5rem', color: 'var(--text-muted)' }}>
-              <BookOpen size={48} style={{ opacity: 0.3, marginBottom: '1rem' }} />
-              <h3 style={{ fontSize: '1.25rem', color: 'var(--text-primary)', marginBottom: '0.5rem' }}>Hech qanday kurs topilmadi</h3>
+          ) : shipments.length === 0 ? (
+            <div className="glass-box" style={{ textAlign: 'center', padding: '4rem 1.5rem', color: 'var(--text-muted)' }}>
+              <Package size={48} style={{ opacity: 0.3, marginBottom: '1rem' }} />
+              <h3 style={{ fontSize: '1.25rem', color: 'var(--text-main)', marginBottom: '0.5rem' }}>Yuk jo'natmalari topilmadi</h3>
               <p style={{ maxWidth: '400px', margin: '0 auto 1.5rem auto' }}>
-                Qidiruv so'zini o'zgartiring yoki o'zingiz yangi kurs qo'shing.
+                Qidiruv shartlarini o'zgartiring yoki yangi yuk qabul qiling.
               </p>
-              <button onClick={() => setShowCourseModal(true)} className="btn btn-primary">
-                <Plus size={16} /> Birinchi Kursni Qo'shish
+              <button onClick={() => setShowShipmentModal(true)} className="btn btn-cyan">
+                <Plus size={16} /> Yangi Yuk Qo'shish
               </button>
             </div>
           ) : (
-            <div className="grid-cards">
-              {courses.map(course => {
-                const isFull = (course.enrolledCount || 0) >= (course.maxStudents || 25);
-                const fillPercent = Math.min(100, Math.round(((course.enrolledCount || 0) / (course.maxStudents || 25)) * 100));
+            <div className="shipments-grid">
+              {shipments.map(item => {
+                const isDelivered = item.status === 'Yetkazildi';
+                const isInTransit = item.status === 'Yo\'lda';
 
                 return (
                   <div
-                    key={course._id}
-                    className="glass-panel"
+                    key={item._id}
+                    className="glass-box"
                     style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
                   >
                     <div>
-                      {/* Header tags */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-                        <span className="badge badge-indigo">{course.category || 'Dasturlash'}</span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <span className="badge badge-amber">{course.level || 'Boshlang\'ich'}</span>
+                      {/* Tracking number & Status */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                        <span className="badge badge-cyan" style={{ fontSize: '0.75rem', letterSpacing: '0.05em' }}>
+                          {item.trackingNumber}
+                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <span className={`badge ${
+                            isDelivered ? 'badge-emerald' : isInTransit ? 'badge-amber' : 'badge-cyan'
+                          }`}>
+                            {item.status}
+                          </span>
                           <button
-                            onClick={(e) => handleDeleteCourse(course._id, e)}
-                            style={{ background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer', padding: '2px' }}
-                            title="Kursni o'chirish"
+                            onClick={(e) => handleDeleteShipment(item._id, e)}
+                            style={{ background: 'transparent', border: 'none', color: '#fb7185', cursor: 'pointer', padding: '2px' }}
+                            title="O'chirish"
                           >
                             <Trash2 size={15} />
                           </button>
                         </div>
                       </div>
 
-                      {/* Title & Description */}
-                      <h3 style={{ fontSize: '1.15rem', fontWeight: '700', marginBottom: '0.5rem', lineHeight: '1.4' }}>
-                        {course.title}
-                      </h3>
-                      <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginBottom: '1rem', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                        {course.description}
-                      </p>
-
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <GraduationCap size={15} color="#818cf8" />
-                        O'qituvchi: <strong style={{ color: '#e2e8f0' }}>{course.instructor}</strong>
+                      {/* Route visualization */}
+                      <div style={{ background: 'rgba(0,0,0,0.3)', padding: '0.85rem 1rem', borderRadius: '12px', marginBottom: '1rem', border: '1px solid var(--border-color)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <MapPin size={16} color="#06b6d4" />
+                            <strong style={{ fontSize: '0.95rem' }}>{item.originCity}</strong>
+                          </div>
+                          <ArrowRight size={16} color="var(--text-muted)" />
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <MapPin size={16} color="#10b981" />
+                            <strong style={{ fontSize: '0.95rem' }}>{item.destinationCity}</strong>
+                          </div>
+                        </div>
                       </div>
 
-                      {/* BIZNES QOIDA: O'rinlar hisobi va Progress Bar */}
-                      <div style={{ background: 'rgba(0,0,0,0.25)', padding: '0.75rem', borderRadius: '10px', marginBottom: '1.25rem', border: '1px solid var(--border-color)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', marginBottom: '0.35rem' }}>
-                          <span style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                            <Users size={13} /> Qabul qilinganlar:
-                          </span>
-                          <strong style={{ color: isFull ? '#f87171' : '#34d399' }}>
-                            {course.enrolledCount || 0} / {course.maxStudents || 25} o'rin
-                          </strong>
+                      {/* Details */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.85rem', marginBottom: '0.75rem' }}>
+                        <div>
+                          <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Jo'natuvchi:</span>
+                          <strong>{item.senderName}</strong>
                         </div>
-
-                        <div className="progress-track">
-                          <div
-                            className="progress-fill"
-                            style={{
-                              width: `${fillPercent}%`,
-                              background: isFull
-                                ? 'linear-gradient(90deg, #ef4444, #dc2626)'
-                                : 'linear-gradient(90deg, #6366f1, #14b8a6)'
-                            }}
-                          />
+                        <div>
+                          <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Qabul qiluvchi:</span>
+                          <strong>{item.receiverName}</strong>
                         </div>
+                      </div>
 
-                        {isFull && (
-                          <div style={{ color: '#f87171', fontSize: '0.7rem', marginTop: '0.35rem', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                            <AlertTriangle size={12} /> Barcha o'rinlar to'lgan (Qabul yopildi)
-                          </div>
-                        )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', marginBottom: '1rem', paddingBottom: '0.5rem', borderBottom: '1px solid var(--border-color)' }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#38bdf8' }}>
+                          <Weight size={15} /> {item.weightKg?.toLocaleString()} kg ({((item.weightKg || 0) / 1000).toFixed(1)}t)
+                        </span>
+                        <span className="badge badge-amber" style={{ fontSize: '0.7rem' }}>
+                          {item.cargoType}
+                        </span>
                       </div>
                     </div>
 
-                    {/* Footer: Price & Actions */}
+                    {/* Footer: Price & Status controls */}
                     <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '1rem' }}>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Kurs narxi:</span>
-                        <span style={{ fontSize: '1.2rem', fontWeight: '800', color: '#38bdf8' }}>
-                          {course.price > 0 ? `${course.price.toLocaleString('uz-UZ')} so'm` : 'Bepul'}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.85rem' }}>
+                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Yetkazish narxi:</span>
+                        <span style={{ fontSize: '1.25rem', fontWeight: '800', color: '#22d3ee' }}>
+                          {item.price?.toLocaleString('uz-UZ')} so'm
                         </span>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '0.5rem' }}>
+                      {/* Status toggle button */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
                         <button
-                          onClick={(e) => handleEnroll(course._id, e)}
-                          disabled={isFull}
-                          className={`btn ${isFull ? 'btn-danger' : 'btn-teal'}`}
-                          style={{ fontSize: '0.82rem', padding: '0.6rem 0.5rem', opacity: isFull ? 0.6 : 1 }}
+                          onClick={() => handleStatusChange(item._id, 'Yo\'lda')}
+                          className="btn btn-secondary"
+                          style={{ fontSize: '0.78rem', padding: '0.5rem' }}
                         >
-                          {isFull ? 'Joy qolmadi' : 'Yozilish'}
+                          Yo'lga Chiqdi
                         </button>
 
                         <button
-                          onClick={() => openClassroom(course)}
-                          className="btn btn-primary"
-                          style={{ fontSize: '0.82rem', padding: '0.6rem 0.5rem' }}
+                          onClick={() => handleStatusChange(item._id, 'Yetkazildi')}
+                          className="btn btn-emerald"
+                          style={{ fontSize: '0.78rem', padding: '0.5rem' }}
                         >
-                          <PlayCircle size={15} /> Darslarga Kirish
+                          <CheckCircle size={14} /> Yetkazildi
                         </button>
                       </div>
                     </div>
@@ -598,313 +594,386 @@ export default function App() {
       )}
 
       {/* ========================================================================= */}
-      {/* VIEW 2: INTERAKTIV SINF XONASI & DARSLAR (2-Sahifa: Classroom & Lessons)  */}
+      {/* VIEW 2: TRANSPORT FLOTI & SIG'IM MONITORINGI (2-Bog'langan Model Sahifasi)*/}
       {/* ========================================================================= */}
-      {currentView === 'classroom' && selectedCourse && (
+      {currentView === 'fleet' && (
         <div>
-          {/* Back & Course info header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <button onClick={() => setCurrentView('catalog')} className="btn btn-secondary">
-              <ChevronLeft size={18} /> Kurslar Katalogiga Qaytish
-            </button>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span className="badge badge-indigo">{selectedCourse.category}</span>
-              <span className="badge badge-teal">
-                <Users size={12} /> {selectedCourse.enrolledCount} / {selectedCourse.maxStudents} talaba
-              </span>
-              <button onClick={() => setShowLessonModal(true)} className="btn btn-primary">
-                <Plus size={16} /> Yangi Dars Qo'shish
-              </button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+            <div>
+              <h2 style={{ fontSize: '1.4rem', fontWeight: '800' }}>Transport Floti va Sig'im Monitoringi</h2>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                Har bir transport vositasining me'yoriy yuk ko'tarish chegarasi va biriktirilgan yuklar nazorati.
+              </p>
             </div>
+            <button onClick={() => setShowVehicleModal(true)} className="btn btn-emerald">
+              <Plus size={16} /> Yangi Transport Qo'shish
+            </button>
           </div>
 
-          <div className="classroom-layout">
-            {/* Left: Video Player & Lesson Details */}
-            <div className="glass-panel" style={{ padding: '1.5rem' }}>
-              {activeLesson ? (
-                <div>
-                  {/* Video Player Box */}
-                  <div style={{ position: 'relative', width: '100%', paddingBottom: '56.25%', background: '#000', borderRadius: '12px', overflow: 'hidden', marginBottom: '1.25rem', boxShadow: '0 8px 25px rgba(0,0,0,0.5)' }}>
-                    <iframe
-                      src={activeLesson.videoUrl || 'https://www.youtube.com/embed/dQw4w9WgXcQ'}
-                      title={activeLesson.title}
-                      style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 'none' }}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  </div>
+          <div className="fleet-grid">
+            {vehicles.map(v => {
+              const capacityPercent = Math.min(100, Math.round(((v.currentWeightKg || 0) / (v.maxCapacityKg || 1)) * 100));
+              const isOverloadedOrFull = capacityPercent >= 100;
 
-                  {/* Lesson Meta */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <h2 style={{ fontSize: '1.35rem', fontWeight: '800' }}>{activeLesson.title}</h2>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <span className="badge badge-indigo">
-                        <Clock size={12} /> {activeLesson.durationMinutes} daqiqa
-                      </span>
+              return (
+                <div key={v._id} className="glass-box" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div>
+                    {/* Header */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                      <span className="badge badge-cyan">{v.vehicleType}</span>
+                      <span className="badge badge-amber">{v.plateNumber}</span>
+                    </div>
 
-                      <button
-                        onClick={() => toggleLessonComplete(activeLesson)}
-                        className={`btn ${activeLesson.isCompleted ? 'btn-teal' : 'btn-secondary'}`}
-                        style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem' }}
-                      >
-                        <Check size={14} /> {activeLesson.isCompleted ? 'Yakunlangan' : 'Yakunlash'}
-                      </button>
+                    <h3 style={{ fontSize: '1.15rem', fontWeight: '700', marginBottom: '0.35rem' }}>
+                      {v.driverName}
+                    </h3>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1rem' }}>
+                      <Phone size={14} color="#06b6d4" /> {v.phone}
+                    </div>
+
+                    {/* Assigned route */}
+                    <div style={{ background: 'rgba(0,0,0,0.25)', padding: '0.65rem 0.85rem', borderRadius: '10px', marginBottom: '1.25rem', border: '1px solid var(--border-color)', fontSize: '0.85rem' }}>
+                      <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Marshrut:</span>
+                      <strong>{v.assignedRoute || 'Toshkent - Samarqand'}</strong>
+                    </div>
+
+                    {/* BIZNES QOIDA: Sig'im chegarasi (Overload prevention indicator) */}
+                    <div style={{ background: 'rgba(0,0,0,0.3)', padding: '0.85rem', borderRadius: '12px', border: '1px solid var(--border-color)', marginBottom: '1.25rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', marginBottom: '0.4rem' }}>
+                        <span style={{ color: 'var(--text-muted)' }}>Yuklangan sig'im:</span>
+                        <strong style={{ color: isOverloadedOrFull ? '#fb7185' : '#34d399' }}>
+                          {v.currentWeightKg?.toLocaleString()} / {v.maxCapacityKg?.toLocaleString()} kg ({capacityPercent}%)
+                        </strong>
+                      </div>
+
+                      {/* Progress bar */}
+                      <div style={{ width: '100%', height: '8px', background: 'rgba(255,255,255,0.08)', borderRadius: '9999px', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            width: `${capacityPercent}%`,
+                            height: '100%',
+                            background: isOverloadedOrFull
+                              ? 'linear-gradient(90deg, #ef4444, #dc2626)'
+                              : 'linear-gradient(90deg, #06b6d4, #10b981)',
+                            borderRadius: '9999px',
+                            transition: 'width 0.4s ease'
+                          }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', fontSize: '0.72rem' }}>
+                        {isOverloadedOrFull ? (
+                          <span style={{ color: '#fb7185', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                            <AlertTriangle size={12} /> SIG'IM TO'LGAN (Ortish cheklangan)
+                          </span>
+                        ) : (
+                          <span style={{ color: '#34d399', fontWeight: '700' }}>
+                            Bo'sh joy: {(v.maxCapacityKg - v.currentWeightKg)?.toLocaleString()} kg
+                          </span>
+                        )}
+                        <span className="badge badge-cyan" style={{ fontSize: '0.65rem' }}>{v.status}</span>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Lesson Content */}
-                  <div style={{ background: 'rgba(255,255,255,0.03)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
-                    <h4 style={{ fontSize: '0.95rem', fontWeight: '700', marginBottom: '0.5rem', color: '#e2e8f0' }}>Dars Konspekti va Vazifalar:</h4>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', whiteSpace: 'pre-line' }}>
-                      {activeLesson.content || 'Ushbu darsning amaliy matnlari kiritilmoqda.'}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ textAlign: 'center', padding: '5rem 1rem', color: 'var(--text-muted)' }}>
-                  <PlayCircle size={48} style={{ opacity: 0.3, marginBottom: '1rem' }} />
-                  <h3>Ushbu kursda hozircha darslar mavjud emas</h3>
-                  <p style={{ marginTop: '0.5rem', marginBottom: '1.5rem' }}>O'ng tarafdagi tugma orqali birinchi darsni qo'shing!</p>
-                  <button onClick={() => setShowLessonModal(true)} className="btn btn-primary">
-                    <Plus size={16} /> Dars Qo'shish
+                  {/* Button: Biriktirilgan yuklarni ko'rish */}
+                  <button onClick={() => openVehicleShipments(v)} className="btn btn-secondary" style={{ width: '100%' }}>
+                    <Layers size={15} /> Biriktirilgan Yuklarni Ko'rish
                   </button>
                 </div>
-              )}
-            </div>
+              );
+            })}
+          </div>
 
-            {/* Right: Lessons Curriculum List */}
-            <div className="glass-panel" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: '700' }}>Kurs Mundarijasi</h3>
-                <span className="badge badge-indigo">{lessons.length} ta dars</span>
-              </div>
-
-              {lessonsLoading ? (
-                <div style={{ textAlign: 'center', padding: '2rem 0' }}>
-                  <RefreshCw size={24} className="spin" color="var(--accent-primary)" />
+          {/* Vehicle Shipments Modal (2-bog'langan model detallari) */}
+          {selectedVehicle && (
+            <div className="modal-overlay" onClick={() => setSelectedVehicle(null)}>
+              <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+                  <div>
+                    <h3 style={{ fontSize: '1.25rem', fontWeight: '800' }}>
+                      {selectedVehicle.driverName} ({selectedVehicle.plateNumber})
+                    </h3>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                      Ushbu transport vositasiga ortilgan barcha yuklar ro'yxati
+                    </p>
+                  </div>
+                  <button onClick={() => setSelectedVehicle(null)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
+                    <X size={20} />
+                  </button>
                 </div>
-              ) : lessons.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--text-muted)' }}>
-                  Darslar mavjud emas
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', overflowY: 'auto', maxHeight: '520px' }}>
-                  {lessons.map((lesson, idx) => {
-                    const isActive = activeLesson?._id === lesson._id;
 
-                    return (
-                      <div
-                        key={lesson._id}
-                        onClick={() => setActiveLesson(lesson)}
-                        style={{
-                          padding: '0.85rem 1rem',
-                          borderRadius: '10px',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '0.75rem',
-                          background: isActive ? 'rgba(99, 102, 241, 0.25)' : 'rgba(255,255,255,0.03)',
-                          border: isActive ? '1px solid #6366f1' : '1px solid var(--border-color)',
-                          transition: 'all 0.2s ease'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1 }}>
-                          <span style={{ fontSize: '0.8rem', fontWeight: '800', color: 'var(--text-muted)' }}>
-                            {idx + 1}
-                          </span>
-                          <div>
-                            <div style={{ fontSize: '0.9rem', fontWeight: '600', color: isActive ? '#fff' : '#cbd5e1' }}>
-                              {lesson.title}
-                            </div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                              {lesson.durationMinutes} daqiqa
-                            </div>
+                {vehicleShipments.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--text-muted)' }}>
+                    Ushbu transportga hozircha yuk biriktirilmagan.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    {vehicleShipments.map(s => (
+                      <div key={s._id} style={{ background: 'rgba(255,255,255,0.04)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                            <span className="badge badge-cyan">{s.trackingNumber}</span>
+                            <span className="badge badge-emerald">{s.status}</span>
+                          </div>
+                          <div style={{ fontSize: '0.85rem', fontWeight: '600' }}>
+                            {s.originCity} ➔ {s.destinationCity}
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                            {s.senderName} ({s.cargoType})
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          {lesson.isCompleted && (
-                            <CheckCircle size={16} color="#10b981" title="Tugallangan" />
-                          )}
-                          <button
-                            onClick={(e) => handleDeleteLesson(lesson._id, e)}
-                            style={{ background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer', padding: '3px' }}
-                            title="Darsni o'chirish"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: '0.95rem', fontWeight: '800', color: '#38bdf8' }}>
+                            {s.weightKg?.toLocaleString()} kg
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                            {s.price?.toLocaleString()} so'm
+                          </div>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* VIEW 3: AI KURS GENERATOR (20 Ballik Innovatsion Bonus)                   */}
-      {/* ========================================================================= */}
-      {currentView === 'ai-generator' && (
-        <div style={{ maxWidth: '720px', margin: '0 auto' }}>
-          <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center' }}>
-            <div style={{ background: 'linear-gradient(135deg, #0d9488, #14b8a6)', width: '60px', height: '60px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem auto' }}>
-              <Sparkles size={32} color="#fff" />
-            </div>
-
-            <h2 style={{ fontSize: '1.75rem', fontWeight: '800', marginBottom: '0.5rem' }}>
-              Sun'iy Intellekt Kurs Rejasi Generatori
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', marginBottom: '1.75rem', fontSize: '0.95rem' }}>
-              Istalgan mavzuni yozing va AI bir necha soniyada to'liq kurs, o'quv dasturi va darslar mundarijasini avtomatik yaratib beradi!
-            </p>
-
-            <form onSubmit={handleAiGenerate} style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <input
-                type="text"
-                placeholder="Masalan: Golang Backend, Cyber Security, Prompt Engineering..."
-                value={aiTopic}
-                onChange={(e) => setAiTopic(e.target.value)}
-                required
-                style={{ flex: 1, minWidth: '240px' }}
-              />
-              <button type="submit" disabled={aiGenerating} className="btn btn-teal">
-                {aiGenerating ? (
-                  <>
-                    <RefreshCw size={16} className="spin" /> Yaratilmoqda...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles size={16} /> Rejani Generatsiya Qilish
-                  </>
+                    ))}
+                  </div>
                 )}
-              </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* VIEW 3: AI MARSHRUT VA YOQILG'I OPTIMIZATORI (20 Ballik Innovatsion Bonus) */}
+      {/* ========================================================================= */}
+      {currentView === 'ai-routes' && (
+        <div style={{ maxWidth: '780px', margin: '0 auto' }}>
+          <div className="glass-box" style={{ padding: '2rem' }}>
+            <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+              <div style={{ background: 'linear-gradient(135deg, #06b6d4, #3b82f6)', width: '56px', height: '56px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
+                <Sparkles size={28} color="#fff" />
+              </div>
+              <h2 style={{ fontSize: '1.6rem', fontWeight: '800' }}>
+                Sun'iy Intellekt Marshrut va Yoqilg'i Optimizatori
+              </h2>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                O'zbekiston shaharlari bo'ylab eng tejamkor logistika marshruti, transport turi va yoqilg'i hisobi.
+              </p>
+            </div>
+
+            <form onSubmit={handleAiOptimize} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                  Jo'nash Shahri
+                </label>
+                <select value={aiOrigin} onChange={(e) => setAiOrigin(e.target.value)}>
+                  {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                  Yetkazish Shahri
+                </label>
+                <select value={aiDestination} onChange={(e) => setAiDestination(e.target.value)}>
+                  {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+
+              <div style={{ gridColumn: 'span 2' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                  Yuk Og'irligi (kg)
+                </label>
+                <input
+                  type="number"
+                  min="10"
+                  value={aiWeight}
+                  onChange={(e) => setAiWeight(Number(e.target.value))}
+                  required
+                />
+              </div>
+
+              <div style={{ gridColumn: 'span 2' }}>
+                <button type="submit" disabled={aiLoading} className="btn btn-cyan" style={{ width: '100%', padding: '0.85rem' }}>
+                  {aiLoading ? (
+                    <>
+                      <RefreshCw size={18} className="spin" /> Hisoblanmoqda...
+                    </>
+                  ) : (
+                    <>
+                      <Fuel size={18} /> Optimal Marshrutni Hisoblash
+                    </>
+                  )}
+                </button>
+              </div>
             </form>
+
+            {/* AI Result Card */}
+            {aiResult && (
+              <div style={{ background: 'rgba(6, 182, 212, 0.08)', border: '1px solid rgba(6, 182, 212, 0.3)', borderRadius: '14px', padding: '1.5rem' }}>
+                <h4 style={{ fontSize: '1.1rem', fontWeight: '700', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#22d3ee' }}>
+                  <CheckCircle size={20} /> AI Tavsiya va Tahlil Natijasi:
+                </h4>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', fontSize: '0.9rem' }}>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Masofa:</span>
+                    <strong>{aiResult.distanceKm} km</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Tavsiya etilgan transport:</span>
+                    <strong style={{ color: '#38bdf8' }}>{aiResult.recommendedVehicle}</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Taxminiy Yoqilg'i:</span>
+                    <strong>{aiResult.fuelLiters} litr dizel</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.75rem' }}>Yetkazish vaqti:</span>
+                    <strong>{aiResult.estimatedHours}</strong>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: '1rem', padding: '0.65rem 0.85rem', background: 'rgba(16, 185, 129, 0.15)', borderRadius: '8px', color: '#34d399', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <ShieldCheck size={16} /> {aiResult.co2Reduction}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL: YANGI KURS YARATISH                                                */}
+      {/* MODAL: YANGI YUK QABUL QILISH                                             */}
       {/* ========================================================================= */}
-      {showCourseModal && (
-        <div className="modal-overlay" onClick={() => setShowCourseModal(false)}>
+      {showShipmentModal && (
+        <div className="modal-overlay" onClick={() => setShowShipmentModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h3 style={{ fontSize: '1.3rem', fontWeight: '800' }}>Yangi Kurs Yaratish</h3>
-              <button onClick={() => setShowCourseModal(false)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
+              <h3 style={{ fontSize: '1.3rem', fontWeight: '800' }}>Yangi Yuk Jo'natmasini Qabul Qilish</h3>
+              <button onClick={() => setShowShipmentModal(false)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
                 <X size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateCourse} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
-                  Kurs Nomi *
-                </label>
-                <input
-                  type="text"
-                  placeholder="Masalan: Full-Stack JavaScript"
-                  value={courseForm.title}
-                  onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
-                  O'qituvchi Ismi *
-                </label>
-                <input
-                  type="text"
-                  placeholder="Masalan: Ne'matulloh Mansurov"
-                  value={courseForm.instructor}
-                  onChange={(e) => setCourseForm({ ...courseForm, instructor: e.target.value })}
-                  required
-                />
-              </div>
-
+            <form onSubmit={handleCreateShipment} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
-                    Kategoriya
-                  </label>
-                  <select
-                    value={courseForm.category}
-                    onChange={(e) => setCourseForm({ ...courseForm, category: e.target.value })}
-                  >
-                    {CATEGORIES.filter(c => c !== 'Hammasi').map(c => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
-                    Daraja
-                  </label>
-                  <select
-                    value={courseForm.level}
-                    onChange={(e) => setCourseForm({ ...courseForm, level: e.target.value })}
-                  >
-                    {LEVELS.filter(l => l !== 'Hammasi').map(l => (
-                      <option key={l} value={l}>{l}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
-                    Kurs Narxi (so'm) *
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                    Jo'natuvchi Nomi *
                   </label>
                   <input
-                    type="number"
-                    min="0"
-                    value={courseForm.price}
-                    onChange={(e) => setCourseForm({ ...courseForm, price: e.target.value })}
+                    type="text"
+                    placeholder="Masalan: Artel Logistics"
+                    value={shipmentForm.senderName}
+                    onChange={(e) => setShipmentForm({ ...shipmentForm, senderName: e.target.value })}
                     required
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
-                    Maksimal O'rinlar Soni (Biznes qoida) *
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                    Qabul Qiluvchi Nomi *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Masalan: Samarqand Savdo"
+                    value={shipmentForm.receiverName}
+                    onChange={(e) => setShipmentForm({ ...shipmentForm, receiverName: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                    Jo'nash Shahri
+                  </label>
+                  <select
+                    value={shipmentForm.originCity}
+                    onChange={(e) => setShipmentForm({ ...shipmentForm, originCity: e.target.value })}
+                  >
+                    {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                    Yetkazish Shahri
+                  </label>
+                  <select
+                    value={shipmentForm.destinationCity}
+                    onChange={(e) => setShipmentForm({ ...shipmentForm, destinationCity: e.target.value })}
+                  >
+                    {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                    Yuk Og'irligi (kg) *
                   </label>
                   <input
                     type="number"
                     min="1"
-                    value={courseForm.maxStudents}
-                    onChange={(e) => setCourseForm({ ...courseForm, maxStudents: e.target.value })}
+                    value={shipmentForm.weightKg}
+                    onChange={(e) => setShipmentForm({ ...shipmentForm, weightKg: Number(e.target.value) })}
                     required
                   />
                 </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                    Yuk Turi
+                  </label>
+                  <select
+                    value={shipmentForm.cargoType}
+                    onChange={(e) => setShipmentForm({ ...shipmentForm, cargoType: e.target.value })}
+                  >
+                    {CARGO_TYPES.filter(t => t !== 'Hammasi').map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              {/* BIZNES QOIDA: Transport vositasini biriktirish */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                  Transport Flotiga Biriktirish (Sig'im chegarasi tekshiriladi) *
+                </label>
+                <select
+                  value={shipmentForm.vehicleId}
+                  onChange={(e) => setShipmentForm({ ...shipmentForm, vehicleId: e.target.value })}
+                >
+                  <option value="">Transport biriktirilmasin (Faqat omborga qabul)</option>
+                  {vehicles.map(v => (
+                    <option key={v._id} value={v._id}>
+                      {v.plateNumber} ({v.vehicleType}) - {v.driverName} | Bo'sh joy: {(v.maxCapacityKg - v.currentWeightKg)?.toLocaleString()} kg
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
-                  Kurs Tavsifi *
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                  Yetkazib Berish Narxi (so'm) *
                 </label>
-                <textarea
-                  rows="3"
-                  placeholder="Kurs haqida batafsil ma'lumot..."
-                  value={courseForm.description}
-                  onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })}
+                <input
+                  type="number"
+                  min="0"
+                  value={shipmentForm.price}
+                  onChange={(e) => setShipmentForm({ ...shipmentForm, price: Number(e.target.value) })}
                   required
                 />
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
-                <button type="button" onClick={() => setShowCourseModal(false)} className="btn btn-secondary">
+                <button type="button" onClick={() => setShowShipmentModal(false)} className="btn btn-secondary">
                   Bekor qilish
                 </button>
-                <button type="submit" className="btn btn-primary">
-                  Saqlash va Yaratish
+                <button type="submit" className="btn btn-cyan">
+                  Yukni Qabul Qilish
                 </button>
               </div>
             </form>
@@ -913,76 +982,107 @@ export default function App() {
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL: YANGI DARS QO'SHISH                                                */}
+      {/* MODAL: YANGI TRANSPORT QO'SHISH                                           */}
       {/* ========================================================================= */}
-      {showLessonModal && (
-        <div className="modal-overlay" onClick={() => setShowLessonModal(false)}>
+      {showVehicleModal && (
+        <div className="modal-overlay" onClick={() => setShowVehicleModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h3 style={{ fontSize: '1.3rem', fontWeight: '800' }}>
-                Yangi Dars Qo'shish: <span style={{ color: '#818cf8' }}>{selectedCourse?.title}</span>
-              </h3>
-              <button onClick={() => setShowLessonModal(false)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
+              <h3 style={{ fontSize: '1.3rem', fontWeight: '800' }}>Flotga Yangi Transport Qo'shish</h3>
+              <button onClick={() => setShowVehicleModal(false)} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
                 <X size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateLesson} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleCreateVehicle} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
-                  Dars Sarlavhasi / Mavzusi *
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                  Haydovchi Ismi *
                 </label>
                 <input
                   type="text"
-                  placeholder="Masalan: 3-Dars: MongoDB Aggregation Pipeline"
-                  value={lessonForm.title}
-                  onChange={(e) => setLessonForm({ ...lessonForm, title: e.target.value })}
+                  placeholder="Masalan: Sardor Aliyev"
+                  value={vehicleForm.driverName}
+                  onChange={(e) => setVehicleForm({ ...vehicleForm, driverName: e.target.value })}
                   required
                 />
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
-                  Davomiyligi (daqiqalarda) *
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  value={lessonForm.durationMinutes}
-                  onChange={(e) => setLessonForm({ ...lessonForm, durationMinutes: e.target.value })}
-                  required
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                    Telefon Raqami *
+                  </label>
+                  <input
+                    type="text"
+                    value={vehicleForm.phone}
+                    onChange={(e) => setVehicleForm({ ...vehicleForm, phone: e.target.value })}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                    Davlat Raqami (Plate) *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Masalan: 01 888 ZZZ"
+                    value={vehicleForm.plateNumber}
+                    onChange={(e) => setVehicleForm({ ...vehicleForm, plateNumber: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                    Transport Turi
+                  </label>
+                  <select
+                    value={vehicleForm.vehicleType}
+                    onChange={(e) => setVehicleForm({ ...vehicleForm, vehicleType: e.target.value })}
+                  >
+                    <option value="Fura (20 tonna)">Fura (20 tonna)</option>
+                    <option value="Isuzu (5 tonna)">Isuzu (5 tonna)</option>
+                    <option value="Gazel (1.5 tonna)">Gazel (1.5 tonna)</option>
+                    <option value="Kuryerlik Furgoni (800 kg)">Kuryerlik Furgoni (800 kg)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                    Maksimal Sig'im (kg) *
+                  </label>
+                  <input
+                    type="number"
+                    min="100"
+                    value={vehicleForm.maxCapacityKg}
+                    onChange={(e) => setVehicleForm({ ...vehicleForm, maxCapacityKg: Number(e.target.value) })}
+                    required
+                  />
+                </div>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
-                  Video URL (YouTube Embed / Direct)
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
+                  Asosiy Marshrut
                 </label>
                 <input
                   type="text"
-                  placeholder="https://www.youtube.com/embed/..."
-                  value={lessonForm.videoUrl}
-                  onChange={(e) => setLessonForm({ ...lessonForm, videoUrl: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
-                  Dars Mazmuni va Topshiriqlar
-                </label>
-                <textarea
-                  rows="3"
-                  value={lessonForm.content}
-                  onChange={(e) => setLessonForm({ ...lessonForm, content: e.target.value })}
+                  placeholder="Masalan: Toshkent - Samarqand - Buxoro"
+                  value={vehicleForm.assignedRoute}
+                  onChange={(e) => setVehicleForm({ ...vehicleForm, assignedRoute: e.target.value })}
                 />
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
-                <button type="button" onClick={() => setShowLessonModal(false)} className="btn btn-secondary">
+                <button type="button" onClick={() => setShowVehicleModal(false)} className="btn btn-secondary">
                   Bekor qilish
                 </button>
-                <button type="submit" className="btn btn-primary">
-                  Darsni Qo'shish
+                <button type="submit" className="btn btn-emerald">
+                  Transportni Qo'shish
                 </button>
               </div>
             </form>

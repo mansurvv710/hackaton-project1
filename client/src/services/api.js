@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-// Agar muhit o'zgaruvchisi bo'lmasa, Render jonli backend manzilidan foydalanadi (Localhost xatoligi chiqmasligi uchun)
+// Render jonli backend manzili fallback bilan
 const API_BASE = import.meta.env.VITE_API_URL || 'https://hackaton-project1.onrender.com/api';
 
 const api = axios.create({
@@ -11,7 +11,7 @@ const api = axios.create({
   timeout: 12000
 });
 
-// Response interceptor: xatoliklarni serverning { error: "..." } formatidan chiroyli ajratib olish
+// Response interceptor: serverning { error: "..." } xabarini aniq yetkazish
 api.interceptors.response.use(
   (response) => response,
   (err) => {
@@ -26,62 +26,51 @@ export const checkHealth = async () => {
   return res.data;
 };
 
-// Platforma statistikasi
-export const getPlatformStats = async () => {
-  const res = await api.get('/courses/stats/summary');
+// Logistika statistikasi
+export const getLogisticsStats = async () => {
+  const res = await api.get('/stats/summary');
   return res.data;
 };
 
-// Kurslar (CRUD + Search & Filter)
-export const getCourses = async (params = {}) => {
-  const res = await api.get('/courses', { params });
+// Yuklar (Shipments CRUD + Search & Filter)
+export const getShipments = async (params = {}) => {
+  const res = await api.get('/shipments', { params });
   return res.data;
 };
 
-export const getCourseById = async (id) => {
-  const res = await api.get(`/courses/${id}`);
+export const getShipmentById = async (id) => {
+  const res = await api.get(`/shipments/${id}`);
   return res.data;
 };
 
-export const createCourse = async (courseData) => {
-  const res = await api.post('/courses', courseData);
+export const createShipment = async (shipmentData) => {
+  const res = await api.post('/shipments', shipmentData);
   return res.data;
 };
 
-export const updateCourse = async (id, courseData) => {
-  const res = await api.put(`/courses/${id}`, courseData);
+export const updateShipment = async (id, shipmentData) => {
+  const res = await api.put(`/shipments/${id}`, shipmentData);
   return res.data;
 };
 
-export const deleteCourse = async (id) => {
-  const res = await api.delete(`/courses/${id}`);
+export const deleteShipment = async (id) => {
+  const res = await api.delete(`/shipments/${id}`);
   return res.data;
 };
 
-// BIZNES QOIDA: Talabani kursga yozdirish (O'rinlar nazorati)
-export const enrollCourse = async (id) => {
-  const res = await api.post(`/courses/${id}/enroll`);
+// Transport vositalari (Vehicles)
+export const getVehicles = async (params = {}) => {
+  const res = await api.get('/vehicles', { params });
   return res.data;
 };
 
-// Darslar (2-bog'langan model)
-export const getCourseLessons = async (courseId) => {
-  const res = await api.get(`/courses/${courseId}/lessons`);
+export const createVehicle = async (vehicleData) => {
+  const res = await api.post('/vehicles', vehicleData);
   return res.data;
 };
 
-export const createLesson = async (lessonData) => {
-  const res = await api.post('/lessons', lessonData);
-  return res.data;
-};
-
-export const updateLesson = async (id, lessonData) => {
-  const res = await api.put(`/lessons/${id}`, lessonData);
-  return res.data;
-};
-
-export const deleteLesson = async (id) => {
-  const res = await api.delete(`/lessons/${id}`);
+export const getVehicleShipments = async (vehicleId) => {
+  const res = await api.get(`/vehicles/${vehicleId}/shipments`);
   return res.data;
 };
 
