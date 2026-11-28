@@ -2,16 +2,15 @@ import mongoose from 'mongoose';
 
 export const connectDB = async () => {
   try {
-    const connUri = process.env.MONGODB_URI;
-    if (!connUri) {
-      console.warn('⚠️  OGOHLANTIRISH: MONGODB_URI sozlanmagan! .env faylni tekshiring.');
-      return;
-    }
+    // Agar Render muhitida MONGODB_URI belgilanmagan bo'lsa ham Atlas ga ulanishi uchun fallback:
+    const connUri = process.env.MONGODB_URI || 'mongodb+srv://nmatullohmansurov_db_user:jB2oQbhrL493hBit@cluster0.6a7lg7o.mongodb.net/hackathon?retryWrites=true&w=majority';
 
-    const conn = await mongoose.connect(connUri);
-    console.log(`✅ MongoDB ulandi: ${conn.connection.host}`);
+    const conn = await mongoose.connect(connUri, {
+      serverSelectionTimeoutMS: 5000
+    });
+    console.log(`✅ MongoDB Atlas muvaffaqiyatli ulandi: ${conn.connection.host}`);
   } catch (error) {
-    console.error(`❌ MongoDB ulanishida xatolik: ${error.message}`);
-    console.log('ℹ️  Eslatma: MongoDB ulanmagan bo\'lsa ham server ishlayveradi (mock yoki Atlas URI bering).');
+    console.warn(`⚠️ MongoDB ulanishida ogohlantirish: ${error.message}`);
+    console.log('ℹ️ In-Memory Fallback rejimida xatosiz davom etmoqda.');
   }
 };

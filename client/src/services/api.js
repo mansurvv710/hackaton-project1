@@ -1,14 +1,14 @@
 import axios from 'axios';
 
-// Vite muhit o'zgaruvchisidan olinadi (Production deployda Vercel Environment Variables orqali o'zgartiriladi)
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+// Agar muhit o'zgaruvchisi bo'lmasa, Render jonli backend manzilidan foydalanadi (Localhost xatoligi chiqmasligi uchun)
+const API_BASE = import.meta.env.VITE_API_URL || 'https://hackaton-project1.onrender.com/api';
 
 const api = axios.create({
   baseURL: API_BASE,
   headers: {
     'Content-Type': 'application/json'
   },
-  timeout: 10000
+  timeout: 12000
 });
 
 // Response interceptor: xatoliklarni serverning { error: "..." } formatidan chiroyli ajratib olish
@@ -58,7 +58,7 @@ export const deleteCourse = async (id) => {
   return res.data;
 };
 
-// BIZNES QOIDA: Talabani kursga yozdirish
+// BIZNES QOIDA: Talabani kursga yozdirish (O'rinlar nazorati)
 export const enrollCourse = async (id) => {
   const res = await api.post(`/courses/${id}/enroll`);
   return res.data;
